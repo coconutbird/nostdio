@@ -6,15 +6,15 @@ fn read_le_primitives() {
     data.extend_from_slice(&42u16.to_le_bytes());
     data.extend_from_slice(&(-1i32).to_le_bytes());
     data.extend_from_slice(&u64::MAX.to_le_bytes());
-    data.extend_from_slice(&3.14f32.to_le_bytes());
-    data.extend_from_slice(&2.718f64.to_le_bytes());
+    data.extend_from_slice(&1.5f32.to_le_bytes());
+    data.extend_from_slice(&99.99f64.to_le_bytes());
 
     let mut cur = SliceCursor::new(&data);
     assert_eq!(cur.read_u16_le().unwrap(), 42);
     assert_eq!(cur.read_i32_le().unwrap(), -1);
     assert_eq!(cur.read_u64_le().unwrap(), u64::MAX);
-    assert_eq!(cur.read_f32_le().unwrap(), 3.14);
-    assert_eq!(cur.read_f64_le().unwrap(), 2.718);
+    assert_eq!(cur.read_f32_le().unwrap(), 1.5);
+    assert_eq!(cur.read_f64_le().unwrap(), 99.99);
 }
 
 #[test]
@@ -23,15 +23,15 @@ fn read_be_primitives() {
     data.extend_from_slice(&42u16.to_be_bytes());
     data.extend_from_slice(&(-1i32).to_be_bytes());
     data.extend_from_slice(&u64::MAX.to_be_bytes());
-    data.extend_from_slice(&3.14f32.to_be_bytes());
-    data.extend_from_slice(&2.718f64.to_be_bytes());
+    data.extend_from_slice(&1.5f32.to_be_bytes());
+    data.extend_from_slice(&99.99f64.to_be_bytes());
 
     let mut cur = SliceCursor::new(&data);
     assert_eq!(cur.read_u16_be().unwrap(), 42);
     assert_eq!(cur.read_i32_be().unwrap(), -1);
     assert_eq!(cur.read_u64_be().unwrap(), u64::MAX);
-    assert_eq!(cur.read_f32_be().unwrap(), 3.14);
-    assert_eq!(cur.read_f64_be().unwrap(), 2.718);
+    assert_eq!(cur.read_f32_be().unwrap(), 1.5);
+    assert_eq!(cur.read_f64_be().unwrap(), 99.99);
 }
 
 #[test]
