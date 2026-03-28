@@ -1,0 +1,5 @@
+# Ignore build artifacts
+/target
+
+# OS Files
+.DS_Store

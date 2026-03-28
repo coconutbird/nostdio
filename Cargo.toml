@@ -1,0 +1,17 @@
+[package]
+name = "nostdio"
+description = "no_std-compatible I/O traits (Read, Write, Seek) with optional std re-exports, cursors, and progress reporting"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+license = "MIT"
+repository = "https://github.com/coconutbird/nostdio"
+authors = ["coconutbird"]
+readme = "README.md"
+keywords = ["no-std", "io", "read", "write", "embedded"]
+categories = ["no-std", "embedded"]
+
+[features]
+default = []
+## Re-export `std::io` types instead of the built-in no_std replacements.
+std = []
