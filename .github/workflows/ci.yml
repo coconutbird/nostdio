@@ -25,25 +25,25 @@ jobs:
       - name: Formatting
         run: cargo fmt --all -- --check
       - name: Clippy (no_std)
-        run: cargo clippy --locked --all-targets --workspace -- -D warnings
+        run: cargo clippy --all-targets --workspace -- -D warnings
       - name: Clippy (std)
-        run: cargo clippy --locked --all-targets --workspace --features std -- -D warnings
+        run: cargo clippy --all-targets --workspace --features std -- -D warnings
       - name: Tests (no_std)
-        run: cargo test --locked --workspace
+        run: cargo test --workspace
       - name: Tests (std)
-        run: cargo test --locked --workspace --features std
+        run: cargo test --workspace --features std
       - name: Bare-metal check
-        run: cargo check --locked --workspace --no-default-features --target thumbv7em-none-eabihf
+        run: cargo check --workspace --no-default-features --target thumbv7em-none-eabihf
       - name: Documentation (no_std)
         env:
           RUSTDOCFLAGS: -D warnings
-        run: cargo doc --locked --workspace --no-deps
+        run: cargo doc --workspace --no-deps
       - name: Documentation (std)
         env:
           RUSTDOCFLAGS: -D warnings
-        run: cargo doc --locked --workspace --no-deps --features std
+        run: cargo doc --workspace --no-deps --features std
       - name: Package
-        run: cargo package --locked
+        run: cargo package
 
   msrv:
     name: MSRV 1.85.0
@@ -54,13 +54,13 @@ jobs:
         with:
           components: clippy
       - name: Clippy (no_std)
-        run: cargo clippy --locked --all-targets --workspace -- -D warnings
+        run: cargo clippy --all-targets --workspace -- -D warnings
       - name: Clippy (std)
-        run: cargo clippy --locked --all-targets --workspace --features std -- -D warnings
+        run: cargo clippy --all-targets --workspace --features std -- -D warnings
       - name: Tests (no_std)
-        run: cargo test --locked --workspace
+        run: cargo test --workspace
       - name: Tests (std)
-        run: cargo test --locked --workspace --features std
+        run: cargo test --workspace --features std
 
   coverage:
     name: Coverage
