@@ -1,6 +1,7 @@
 //! Integration tests for the core I/O traits.
 
 use nostdio::*;
+use std::collections::VecDeque;
 
 struct ChunkedReader<'a> {
     remaining: &'a [u8],
@@ -124,7 +125,11 @@ fn read_exact_propagates_reader_errors() {
 fn write_vec_impl() {
     let mut v = Vec::new();
     v.write_all(b"hello").unwrap();
-    v.write_all(b" world").unwrap();
+    assert_eq!(
+        v.write_vectored(&[IoSlice::new(b" "), IoSlice::new(b"world")])
+            .unwrap(),
+        6
+    );
     assert_eq!(v, b"hello world");
 }
 
@@ -186,6 +191,154 @@ fn seek_via_mut_ref() {
 
     assert_eq!(seeker.seek(SeekFrom::Start(2)).unwrap(), 2);
     assert_eq!(cur.position(), 2);
+}
+
+#[test]
+fn write_mut_slice_impl_advances_the_slice() {
+    let mut storage = [0u8; 5];
+    {
+        let mut remaining = &mut storage[..];
+        assert_eq!(remaining.write(b"ab").unwrap(), 2);
+        remaining.write_all(b"c").unwrap();
+        assert_eq!(
+            remaining
+                .write_vectored(&[IoSlice::new(b"d"), IoSlice::new(b"e")])
+                .unwrap(),
+            2
+        );
+        remaining.flush().unwrap();
+        assert!(remaining.is_empty());
+    }
+    assert_eq!(&storage, b"abcde");
+
+    let mut short_storage = [0u8; 2];
+    let error = (&mut short_storage[..]).write_all(b"abc").unwrap_err();
+    #[cfg(not(feature = "std"))]
+    assert_eq!(error, IoError::WriteZero);
+    #[cfg(feature = "std")]
+    assert_eq!(error.kind(), std::io::ErrorKind::WriteZero);
+    assert_eq!(&short_storage, b"ab");
+}
+
+#[test]
+fn boxed_io_impls_delegate_operations() {
+    fn require_read<T: Read>() {}
+    fn require_buf_read<T: BufRead>() {}
+    fn require_seek<T: Seek>() {}
+    fn require_write<T: Write>() {}
+
+    require_read::<Box<dyn Read>>();
+    require_buf_read::<Box<dyn BufRead>>();
+    require_seek::<Box<dyn Seek>>();
+    require_write::<Box<dyn Write>>();
+
+    let mut reader: Box<dyn Read> = Box::new(Cursor::new(*b"abcdef"));
+    let mut first = [0; 1];
+    assert_eq!(reader.read(&mut first).unwrap(), 1);
+    assert_eq!(first, *b"a");
+
+    let mut second = [0; 1];
+    let mut third = [0; 1];
+    assert_eq!(
+        reader
+            .read_vectored(&mut [IoSliceMut::new(&mut second), IoSliceMut::new(&mut third),])
+            .unwrap(),
+        2
+    );
+    assert_eq!(second, *b"b");
+    assert_eq!(third, *b"c");
+
+    let mut fourth = [0; 1];
+    reader.read_exact(&mut fourth).unwrap();
+    assert_eq!(fourth, *b"d");
+
+    let mut tail = Vec::new();
+    assert_eq!(reader.read_to_end(&mut tail).unwrap(), 2);
+    assert_eq!(&tail, b"ef");
+
+    let mut text_reader: Box<dyn Read> = Box::new(Cursor::new(*b"text"));
+    let mut text = String::new();
+    assert_eq!(text_reader.read_to_string(&mut text).unwrap(), 4);
+    assert_eq!(text, "text");
+
+    let mut buffered: Box<dyn BufRead> = Box::new(Cursor::new(*b"buffer"));
+    assert_eq!(buffered.fill_buf().unwrap(), b"buffer");
+    buffered.consume(3);
+    assert_eq!(buffered.fill_buf().unwrap(), b"fer");
+
+    let mut seeker: Box<dyn Seek> = Box::new(Cursor::new([0; 4]));
+    assert_eq!(seeker.seek(SeekFrom::End(-1)).unwrap(), 3);
+    seeker.seek_relative(-1).unwrap();
+    assert_eq!(seeker.stream_position().unwrap(), 2);
+    seeker.rewind().unwrap();
+    assert_eq!(seeker.stream_position().unwrap(), 0);
+
+    let mut writer = Box::new(ChunkedWriter {
+        bytes: Vec::new(),
+        max_chunk: 8,
+        calls: 0,
+    });
+    assert_eq!(writer.write(b"b").unwrap(), 1);
+    assert_eq!(
+        writer
+            .write_vectored(&[IoSlice::new(b"ox"), IoSlice::new(b"unused")])
+            .unwrap(),
+        2
+    );
+    writer.write_all(b"ed").unwrap();
+    writer.flush().unwrap();
+    assert_eq!(writer.bytes, b"boxed");
+}
+
+#[test]
+fn vec_deque_supports_reading_buffering_and_writing() {
+    let mut deque = VecDeque::from([1, 2, 3, 4]);
+    let mut first = [0; 2];
+    assert_eq!(deque.read(&mut first).unwrap(), 2);
+    assert_eq!(first, [1, 2]);
+    assert_eq!(deque.fill_buf().unwrap(), &[3, 4]);
+    deque.consume(1);
+
+    let mut tail = Vec::new();
+    assert_eq!(deque.read_to_end(&mut tail).unwrap(), 1);
+    assert_eq!(tail, [4]);
+    assert!(deque.is_empty());
+
+    assert_eq!(deque.write(b"a").unwrap(), 1);
+    deque.write_all(b"b").unwrap();
+    assert_eq!(
+        deque
+            .write_vectored(&[IoSlice::new(b"cd"), IoSlice::new(b"ef")])
+            .unwrap(),
+        4
+    );
+    deque.flush().unwrap();
+
+    let mut bytes = [0; 6];
+    deque.read_exact(&mut bytes).unwrap();
+    assert_eq!(&bytes, b"abcdef");
+
+    let mut wrapped = VecDeque::with_capacity(4);
+    wrapped.extend([1, 2, 3, 4]);
+    assert_eq!(wrapped.pop_front(), Some(1));
+    assert_eq!(wrapped.pop_front(), Some(2));
+    wrapped.extend([5, 6]);
+    assert!(!wrapped.as_slices().1.is_empty());
+
+    let mut wrapped_bytes = [0; 4];
+    wrapped.read_exact(&mut wrapped_bytes).unwrap();
+    assert_eq!(wrapped_bytes, [3, 4, 5, 6]);
+}
+
+#[test]
+fn vec_deque_exact_read_failure_consumes_available_bytes() {
+    let mut deque = VecDeque::from([1, 2]);
+    let mut output = [0xAA; 3];
+
+    let error = deque.read_exact(&mut output).unwrap_err();
+    assert!(is_unexpected_eof(&error));
+    assert!(deque.is_empty());
+    assert_eq!(output, [0xAA; 3]);
 }
 
 #[cfg(not(feature = "std"))]

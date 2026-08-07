@@ -142,6 +142,30 @@ pub trait ReadEndian: ReadLe + ReadBe {
         }
     }
 
+    /// Read a `u128` with the given byte order.
+    ///
+    /// # Errors
+    ///
+    /// Propagates an error from the underlying reader.
+    fn read_u128(&mut self, e: Endian) -> Result<u128, IoError> {
+        match e {
+            Endian::Little => self.read_u128_le(),
+            Endian::Big => self.read_u128_be(),
+        }
+    }
+
+    /// Read an `i128` with the given byte order.
+    ///
+    /// # Errors
+    ///
+    /// Propagates an error from the underlying reader.
+    fn read_i128(&mut self, e: Endian) -> Result<i128, IoError> {
+        match e {
+            Endian::Little => self.read_i128_le(),
+            Endian::Big => self.read_i128_be(),
+        }
+    }
+
     /// Read an `f32` with the given byte order.
     ///
     /// # Errors
@@ -265,6 +289,30 @@ pub trait WriteEndian: WriteLe + WriteBe {
         match e {
             Endian::Little => self.write_i64_le(v),
             Endian::Big => self.write_i64_be(v),
+        }
+    }
+
+    /// Write a `u128` with the given byte order.
+    ///
+    /// # Errors
+    ///
+    /// Propagates an error from the underlying writer.
+    fn write_u128(&mut self, v: u128, e: Endian) -> Result<(), IoError> {
+        match e {
+            Endian::Little => self.write_u128_le(v),
+            Endian::Big => self.write_u128_be(v),
+        }
+    }
+
+    /// Write an `i128` with the given byte order.
+    ///
+    /// # Errors
+    ///
+    /// Propagates an error from the underlying writer.
+    fn write_i128(&mut self, v: i128, e: Endian) -> Result<(), IoError> {
+        match e {
+            Endian::Little => self.write_i128_le(v),
+            Endian::Big => self.write_i128_be(v),
         }
     }
 

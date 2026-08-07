@@ -11,6 +11,8 @@ fn expected_le_bytes() -> Vec<u8> {
     bytes.extend_from_slice(&(-123_456i32).to_le_bytes());
     bytes.extend_from_slice(&0x0123_4567_89AB_CDEFu64.to_le_bytes());
     bytes.extend_from_slice(&(-123_456_789i64).to_le_bytes());
+    bytes.extend_from_slice(&0x0123_4567_89AB_CDEF_FEDC_BA98_7654_3210u128.to_le_bytes());
+    bytes.extend_from_slice(&(-123_456_789_012_345_678_901_234_567_890i128).to_le_bytes());
     bytes.extend_from_slice(&1.5f32.to_le_bytes());
     bytes.extend_from_slice(&(-2.5f64).to_le_bytes());
     bytes
@@ -25,6 +27,8 @@ fn expected_be_bytes() -> Vec<u8> {
     bytes.extend_from_slice(&(-123_456i32).to_be_bytes());
     bytes.extend_from_slice(&0x0123_4567_89AB_CDEFu64.to_be_bytes());
     bytes.extend_from_slice(&(-123_456_789i64).to_be_bytes());
+    bytes.extend_from_slice(&0x0123_4567_89AB_CDEF_FEDC_BA98_7654_3210u128.to_be_bytes());
+    bytes.extend_from_slice(&(-123_456_789_012_345_678_901_234_567_890i128).to_be_bytes());
     bytes.extend_from_slice(&1.5f32.to_be_bytes());
     bytes.extend_from_slice(&(-2.5f64).to_be_bytes());
     bytes
@@ -42,6 +46,12 @@ fn little_endian_writers_emit_expected_bytes() {
     bytes.write_i32_le(-123_456).unwrap();
     bytes.write_u64_le(0x0123_4567_89AB_CDEF).unwrap();
     bytes.write_i64_le(-123_456_789).unwrap();
+    bytes
+        .write_u128_le(0x0123_4567_89AB_CDEF_FEDC_BA98_7654_3210)
+        .unwrap();
+    bytes
+        .write_i128_le(-123_456_789_012_345_678_901_234_567_890)
+        .unwrap();
     bytes.write_f32_le(1.5).unwrap();
     bytes.write_f64_le(-2.5).unwrap();
 
@@ -60,6 +70,12 @@ fn big_endian_writers_emit_expected_bytes() {
     bytes.write_i32_be(-123_456).unwrap();
     bytes.write_u64_be(0x0123_4567_89AB_CDEF).unwrap();
     bytes.write_i64_be(-123_456_789).unwrap();
+    bytes
+        .write_u128_be(0x0123_4567_89AB_CDEF_FEDC_BA98_7654_3210)
+        .unwrap();
+    bytes
+        .write_i128_be(-123_456_789_012_345_678_901_234_567_890)
+        .unwrap();
     bytes.write_f32_be(1.5).unwrap();
     bytes.write_f64_be(-2.5).unwrap();
 

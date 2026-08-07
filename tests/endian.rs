@@ -20,6 +20,8 @@ fn all_type_bytes(endian: Endian) -> Vec<u8> {
             bytes.extend_from_slice(&(-100_000i32).to_le_bytes());
             bytes.extend_from_slice(&u64::MAX.to_le_bytes());
             bytes.extend_from_slice(&i64::MIN.to_le_bytes());
+            bytes.extend_from_slice(&u128::MAX.to_le_bytes());
+            bytes.extend_from_slice(&i128::MIN.to_le_bytes());
             bytes.extend_from_slice(&1.5f32.to_le_bytes());
             bytes.extend_from_slice(&2.5f64.to_le_bytes());
         }
@@ -30,6 +32,8 @@ fn all_type_bytes(endian: Endian) -> Vec<u8> {
             bytes.extend_from_slice(&(-100_000i32).to_be_bytes());
             bytes.extend_from_slice(&u64::MAX.to_be_bytes());
             bytes.extend_from_slice(&i64::MIN.to_be_bytes());
+            bytes.extend_from_slice(&u128::MAX.to_be_bytes());
+            bytes.extend_from_slice(&i128::MIN.to_be_bytes());
             bytes.extend_from_slice(&1.5f32.to_be_bytes());
             bytes.extend_from_slice(&2.5f64.to_be_bytes());
         }
@@ -61,6 +65,8 @@ fn read_le_primitives() {
     data.extend_from_slice(&42u16.to_le_bytes());
     data.extend_from_slice(&(-1i32).to_le_bytes());
     data.extend_from_slice(&u64::MAX.to_le_bytes());
+    data.extend_from_slice(&u128::MAX.to_le_bytes());
+    data.extend_from_slice(&i128::MIN.to_le_bytes());
     data.extend_from_slice(&1.5f32.to_le_bytes());
     data.extend_from_slice(&99.99f64.to_le_bytes());
 
@@ -68,6 +74,8 @@ fn read_le_primitives() {
     assert_eq!(cur.read_u16_le().unwrap(), 42);
     assert_eq!(cur.read_i32_le().unwrap(), -1);
     assert_eq!(cur.read_u64_le().unwrap(), u64::MAX);
+    assert_eq!(cur.read_u128_le().unwrap(), u128::MAX);
+    assert_eq!(cur.read_i128_le().unwrap(), i128::MIN);
     assert_f32_bits_eq(cur.read_f32_le().unwrap(), 1.5);
     assert_f64_bits_eq(cur.read_f64_le().unwrap(), 99.99);
 }
@@ -79,6 +87,8 @@ fn read_be_primitives() {
     data.extend_from_slice(&42u16.to_be_bytes());
     data.extend_from_slice(&(-1i32).to_be_bytes());
     data.extend_from_slice(&u64::MAX.to_be_bytes());
+    data.extend_from_slice(&u128::MAX.to_be_bytes());
+    data.extend_from_slice(&i128::MIN.to_be_bytes());
     data.extend_from_slice(&1.5f32.to_be_bytes());
     data.extend_from_slice(&99.99f64.to_be_bytes());
 
@@ -87,6 +97,8 @@ fn read_be_primitives() {
     assert_eq!(cur.read_u16_be().unwrap(), 42);
     assert_eq!(cur.read_i32_be().unwrap(), -1);
     assert_eq!(cur.read_u64_be().unwrap(), u64::MAX);
+    assert_eq!(cur.read_u128_be().unwrap(), u128::MAX);
+    assert_eq!(cur.read_i128_be().unwrap(), i128::MIN);
     assert_f32_bits_eq(cur.read_f32_be().unwrap(), 1.5);
     assert_f64_bits_eq(cur.read_f64_be().unwrap(), 99.99);
 }
@@ -99,6 +111,8 @@ fn write_le_roundtrip() {
     cur.write_i16_le(-1000).unwrap();
     cur.write_u32_le(123_456).unwrap();
     cur.write_i64_le(i64::MIN).unwrap();
+    cur.write_u128_le(u128::MAX).unwrap();
+    cur.write_i128_le(i128::MIN).unwrap();
     cur.write_f32_le(1.5).unwrap();
     cur.write_f64_le(-99.99).unwrap();
 
@@ -107,6 +121,8 @@ fn write_le_roundtrip() {
     assert_eq!(cur.read_i16_le().unwrap(), -1000);
     assert_eq!(cur.read_u32_le().unwrap(), 123_456);
     assert_eq!(cur.read_i64_le().unwrap(), i64::MIN);
+    assert_eq!(cur.read_u128_le().unwrap(), u128::MAX);
+    assert_eq!(cur.read_i128_le().unwrap(), i128::MIN);
     assert_f32_bits_eq(cur.read_f32_le().unwrap(), 1.5);
     assert_f64_bits_eq(cur.read_f64_le().unwrap(), -99.99);
 }
@@ -120,6 +136,8 @@ fn write_be_roundtrip() {
     cur.write_i16_be(1000).unwrap();
     cur.write_u32_be(0xDEAD_BEEF).unwrap();
     cur.write_i64_be(i64::MAX).unwrap();
+    cur.write_u128_be(u128::MAX).unwrap();
+    cur.write_i128_be(i128::MIN).unwrap();
     cur.write_f32_be(2.5).unwrap();
     cur.write_f64_be(100.001).unwrap();
 
@@ -129,6 +147,8 @@ fn write_be_roundtrip() {
     assert_eq!(cur.read_i16_be().unwrap(), 1000);
     assert_eq!(cur.read_u32_be().unwrap(), 0xDEAD_BEEF);
     assert_eq!(cur.read_i64_be().unwrap(), i64::MAX);
+    assert_eq!(cur.read_u128_be().unwrap(), u128::MAX);
+    assert_eq!(cur.read_i128_be().unwrap(), i128::MIN);
     assert_f32_bits_eq(cur.read_f32_be().unwrap(), 2.5);
     assert_f64_bits_eq(cur.read_f64_be().unwrap(), 100.001);
 }
@@ -169,6 +189,8 @@ fn endian_roundtrip_all_types() {
         w.write_i32(-100_000, endian).unwrap();
         w.write_u64(u64::MAX, endian).unwrap();
         w.write_i64(i64::MIN, endian).unwrap();
+        w.write_u128(u128::MAX, endian).unwrap();
+        w.write_i128(i128::MIN, endian).unwrap();
         w.write_f32(1.5, endian).unwrap();
         w.write_f64(2.5, endian).unwrap();
 
@@ -183,6 +205,8 @@ fn endian_roundtrip_all_types() {
         assert_eq!(r.read_i32(endian).unwrap(), -100_000);
         assert_eq!(r.read_u64(endian).unwrap(), u64::MAX);
         assert_eq!(r.read_i64(endian).unwrap(), i64::MIN);
+        assert_eq!(r.read_u128(endian).unwrap(), u128::MAX);
+        assert_eq!(r.read_i128(endian).unwrap(), i128::MIN);
         assert_f32_bits_eq(r.read_f32(endian).unwrap(), 1.5);
         assert_f64_bits_eq(r.read_f64(endian).unwrap(), 2.5);
     }

@@ -24,7 +24,8 @@
 //! | `std`   | Re-exports the core I/O traits, vectored-buffer types, seek types, and error type from `std::io`. |
 //!
 //! Without `std`, compatible replacements are provided so that crates can be
-//! compiled for bare-metal targets.
+//! compiled for bare-metal targets. Standard-style implementations cover byte
+//! slices, vectors, `VecDeque<u8>`, and boxed or mutable references.
 //!
 //! # Cursors
 //!
@@ -35,9 +36,10 @@
 //! # Endian-aware reading and writing
 //!
 //! The [`ReadLe`] / [`ReadBe`] and [`WriteLe`] / [`WriteBe`] extension
-//! traits add typed little-endian and big-endian helper methods to any
-//! [`Read`] or [`Write`] implementation.  They are blanket-implemented,
-//! so importing the trait is all you need.
+//! traits add typed little-endian and big-endian helpers for fixed-width
+//! integers through `u128` and `i128`, plus `f32` and `f64`, to any [`Read`] or
+//! [`Write`] implementation. They are blanket-implemented, so importing the
+//! trait is all you need.
 //!
 //! When the byte order is only known at runtime, [`ReadEndian`] /
 //! [`WriteEndian`] accept an [`Endian`] parameter and dispatch

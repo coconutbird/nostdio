@@ -77,11 +77,16 @@ Without `std`, the crate provides compact replacements for the core operations
 it uses. The crate requires `alloc`, but not the standard library, and is
 checked against the `thumbv7em-none-eabihf` bare-metal target.
 
+The no-std traits include standard-style implementations for byte slices,
+vectors, and `VecDeque<u8>`, plus forwarding implementations for `&mut T` and
+`Box<T>`.
+
 ## Endian-aware I/O
 
 `ReadLe`, `ReadBe`, `WriteLe`, and `WriteBe` add typed methods to every
-compatible reader or writer. `ReadEndian` and `WriteEndian` accept an `Endian`
-value when byte order is selected at runtime.
+compatible reader or writer. They support every fixed-width integer type
+through `u128` and `i128`, along with `f32` and `f64`. `ReadEndian` and
+`WriteEndian` accept an `Endian` value when byte order is selected at runtime.
 
 ## Progress reporting
 

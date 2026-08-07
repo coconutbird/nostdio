@@ -117,6 +117,28 @@ pub trait ReadLe: Read {
         Ok(i64::from_le_bytes(buf))
     }
 
+    /// Read a `u128` in little-endian byte order.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the underlying reader cannot supply the required bytes.
+    fn read_u128_le(&mut self) -> Result<u128, IoError> {
+        let mut buf = [0u8; 16];
+        self.read_exact(&mut buf)?;
+        Ok(u128::from_le_bytes(buf))
+    }
+
+    /// Read an `i128` in little-endian byte order.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the underlying reader cannot supply the required bytes.
+    fn read_i128_le(&mut self) -> Result<i128, IoError> {
+        let mut buf = [0u8; 16];
+        self.read_exact(&mut buf)?;
+        Ok(i128::from_le_bytes(buf))
+    }
+
     /// Read an `f32` in little-endian byte order.
     ///
     /// # Errors
@@ -244,6 +266,28 @@ pub trait ReadBe: Read {
         let mut buf = [0u8; 8];
         self.read_exact(&mut buf)?;
         Ok(i64::from_be_bytes(buf))
+    }
+
+    /// Read a `u128` in big-endian byte order.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the underlying reader cannot supply the required bytes.
+    fn read_u128_be(&mut self) -> Result<u128, IoError> {
+        let mut buf = [0u8; 16];
+        self.read_exact(&mut buf)?;
+        Ok(u128::from_be_bytes(buf))
+    }
+
+    /// Read an `i128` in big-endian byte order.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the underlying reader cannot supply the required bytes.
+    fn read_i128_be(&mut self) -> Result<i128, IoError> {
+        let mut buf = [0u8; 16];
+        self.read_exact(&mut buf)?;
+        Ok(i128::from_be_bytes(buf))
     }
 
     /// Read an `f32` in big-endian byte order.

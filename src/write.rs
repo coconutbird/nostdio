@@ -103,6 +103,24 @@ pub trait WriteLe: Write {
         self.write_all(&v.to_le_bytes())
     }
 
+    /// Write a `u128` in little-endian byte order.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the underlying writer cannot write the value.
+    fn write_u128_le(&mut self, v: u128) -> Result<(), IoError> {
+        self.write_all(&v.to_le_bytes())
+    }
+
+    /// Write an `i128` in little-endian byte order.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the underlying writer cannot write the value.
+    fn write_i128_le(&mut self, v: i128) -> Result<(), IoError> {
+        self.write_all(&v.to_le_bytes())
+    }
+
     /// Write an `f32` in little-endian byte order.
     ///
     /// # Errors
@@ -208,6 +226,24 @@ pub trait WriteBe: Write {
     ///
     /// Returns an error if the underlying writer cannot write the value.
     fn write_i64_be(&mut self, v: i64) -> Result<(), IoError> {
+        self.write_all(&v.to_be_bytes())
+    }
+
+    /// Write a `u128` in big-endian byte order.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the underlying writer cannot write the value.
+    fn write_u128_be(&mut self, v: u128) -> Result<(), IoError> {
+        self.write_all(&v.to_be_bytes())
+    }
+
+    /// Write an `i128` in big-endian byte order.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the underlying writer cannot write the value.
+    fn write_i128_be(&mut self, v: i128) -> Result<(), IoError> {
         self.write_all(&v.to_be_bytes())
     }
 

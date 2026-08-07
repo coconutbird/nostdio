@@ -1,7 +1,7 @@
 //! Core I/O traits, error types, and helper functions.
 
 #[cfg(not(feature = "std"))]
-use alloc::{string::String, vec::Vec};
+use alloc::{boxed::Box, collections::VecDeque, string::String, vec::Vec};
 
 #[cfg(feature = "std")]
 pub use std::io::{BufRead, Error as IoError, IoSlice, IoSliceMut, Read, Seek, SeekFrom, Write};
@@ -411,6 +411,93 @@ impl<T: Write + ?Sized> Write for &mut T {
 }
 
 #[cfg(not(feature = "std"))]
+impl<T: Read + ?Sized> Read for Box<T> {
+    #[inline]
+    fn read(&mut self, buf: &mut [u8]) -> Result<usize, IoError> {
+        (**self).read(buf)
+    }
+
+    #[inline]
+    fn read_vectored(&mut self, bufs: &mut [IoSliceMut<'_>]) -> Result<usize, IoError> {
+        (**self).read_vectored(bufs)
+    }
+
+    #[inline]
+    fn read_exact(&mut self, buf: &mut [u8]) -> Result<(), IoError> {
+        (**self).read_exact(buf)
+    }
+
+    #[inline]
+    fn read_to_end(&mut self, buf: &mut Vec<u8>) -> Result<usize, IoError> {
+        (**self).read_to_end(buf)
+    }
+
+    #[inline]
+    fn read_to_string(&mut self, buf: &mut String) -> Result<usize, IoError> {
+        (**self).read_to_string(buf)
+    }
+}
+
+#[cfg(not(feature = "std"))]
+impl<T: BufRead + ?Sized> BufRead for Box<T> {
+    #[inline]
+    fn fill_buf(&mut self) -> Result<&[u8], IoError> {
+        (**self).fill_buf()
+    }
+
+    #[inline]
+    fn consume(&mut self, amount: usize) {
+        (**self).consume(amount);
+    }
+}
+
+#[cfg(not(feature = "std"))]
+impl<T: Seek + ?Sized> Seek for Box<T> {
+    #[inline]
+    fn seek(&mut self, pos: SeekFrom) -> Result<u64, IoError> {
+        (**self).seek(pos)
+    }
+
+    #[inline]
+    fn rewind(&mut self) -> Result<(), IoError> {
+        (**self).rewind()
+    }
+
+    #[inline]
+    fn stream_position(&mut self) -> Result<u64, IoError> {
+        (**self).stream_position()
+    }
+
+    #[inline]
+    fn seek_relative(&mut self, offset: i64) -> Result<(), IoError> {
+        (**self).seek_relative(offset)
+    }
+}
+
+#[cfg(not(feature = "std"))]
+impl<T: Write + ?Sized> Write for Box<T> {
+    #[inline]
+    fn write(&mut self, buf: &[u8]) -> Result<usize, IoError> {
+        (**self).write(buf)
+    }
+
+    #[inline]
+    fn write_vectored(&mut self, bufs: &[IoSlice<'_>]) -> Result<usize, IoError> {
+        (**self).write_vectored(bufs)
+    }
+
+    #[inline]
+    fn flush(&mut self) -> Result<(), IoError> {
+        (**self).flush()
+    }
+
+    #[inline]
+    fn write_all(&mut self, buf: &[u8]) -> Result<(), IoError> {
+        (**self).write_all(buf)
+    }
+}
+
+#[cfg(not(feature = "std"))]
 impl Read for &[u8] {
     fn read(&mut self, buf: &mut [u8]) -> Result<usize, IoError> {
         let n = buf.len().min(self.len());
@@ -432,6 +519,40 @@ impl BufRead for &[u8] {
 }
 
 #[cfg(not(feature = "std"))]
+impl Write for &mut [u8] {
+    fn write(&mut self, buf: &[u8]) -> Result<usize, IoError> {
+        let count = buf.len().min(self.len());
+        let (written, remaining) = core::mem::take(self).split_at_mut(count);
+        written.copy_from_slice(&buf[..count]);
+        *self = remaining;
+        Ok(count)
+    }
+
+    fn write_vectored(&mut self, bufs: &[IoSlice<'_>]) -> Result<usize, IoError> {
+        let mut written = 0;
+        for buf in bufs {
+            written += self.write(buf)?;
+            if self.is_empty() {
+                break;
+            }
+        }
+        Ok(written)
+    }
+
+    fn flush(&mut self) -> Result<(), IoError> {
+        Ok(())
+    }
+
+    fn write_all(&mut self, buf: &[u8]) -> Result<(), IoError> {
+        if self.write(buf)? == buf.len() {
+            Ok(())
+        } else {
+            Err(IoError::WriteZero)
+        }
+    }
+}
+
+#[cfg(not(feature = "std"))]
 impl Write for Vec<u8> {
     fn write(&mut self, buf: &[u8]) -> Result<usize, IoError> {
         self.extend_from_slice(buf);
@@ -448,6 +569,80 @@ impl Write for Vec<u8> {
     }
 
     fn flush(&mut self) -> Result<(), IoError> {
+        Ok(())
+    }
+}
+
+#[cfg(not(feature = "std"))]
+impl Read for VecDeque<u8> {
+    fn read(&mut self, buf: &mut [u8]) -> Result<usize, IoError> {
+        let (front, _) = self.as_slices();
+        let count = buf.len().min(front.len());
+        buf[..count].copy_from_slice(&front[..count]);
+        self.drain(..count);
+        Ok(count)
+    }
+
+    fn read_exact(&mut self, buf: &mut [u8]) -> Result<(), IoError> {
+        if buf.len() > self.len() {
+            self.clear();
+            return Err(IoError::UnexpectedEof);
+        }
+
+        let (front, back) = self.as_slices();
+        let front_count = buf.len().min(front.len());
+        let back_count = buf.len() - front_count;
+        buf[..front_count].copy_from_slice(&front[..front_count]);
+        buf[front_count..].copy_from_slice(&back[..back_count]);
+        self.drain(..buf.len());
+        Ok(())
+    }
+
+    fn read_to_end(&mut self, buf: &mut Vec<u8>) -> Result<usize, IoError> {
+        let count = self.len();
+        buf.reserve(count);
+        let (front, back) = self.as_slices();
+        buf.extend_from_slice(front);
+        buf.extend_from_slice(back);
+        self.clear();
+        Ok(count)
+    }
+}
+
+#[cfg(not(feature = "std"))]
+impl BufRead for VecDeque<u8> {
+    fn fill_buf(&mut self) -> Result<&[u8], IoError> {
+        let (front, _) = self.as_slices();
+        Ok(front)
+    }
+
+    fn consume(&mut self, amount: usize) {
+        self.drain(..amount);
+    }
+}
+
+#[cfg(not(feature = "std"))]
+impl Write for VecDeque<u8> {
+    fn write(&mut self, buf: &[u8]) -> Result<usize, IoError> {
+        self.extend(buf);
+        Ok(buf.len())
+    }
+
+    fn write_vectored(&mut self, bufs: &[IoSlice<'_>]) -> Result<usize, IoError> {
+        let count = bufs.iter().map(|buf| buf.len()).sum();
+        self.reserve(count);
+        for buf in bufs {
+            self.extend(&**buf);
+        }
+        Ok(count)
+    }
+
+    fn flush(&mut self) -> Result<(), IoError> {
+        Ok(())
+    }
+
+    fn write_all(&mut self, buf: &[u8]) -> Result<(), IoError> {
+        self.extend(buf);
         Ok(())
     }
 }
