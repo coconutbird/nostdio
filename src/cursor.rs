@@ -1,210 +1,399 @@
-//! Read-only and read/write cursors over byte slices.
+//! A generic cursor over in-memory byte storage.
 //!
 //! # Examples
 //!
-//! Reading sequentially with [`SliceCursor`]:
+//! Reading from borrowed bytes:
 //!
 //! ```
-//! use nostdio::{SliceCursor, ReadLe, Seek, SeekFrom};
+//! use nostdio::{Cursor, ReadLe, Seek, SeekFrom};
 //!
 //! let data = [0x0A, 0x00, 0x00, 0x00, 0x14, 0x00, 0x00, 0x00];
-//! let mut cur = SliceCursor::new(&data);
+//! let mut cursor = Cursor::new(&data);
 //!
-//! assert_eq!(cur.read_u32_le().unwrap(), 10);
-//! assert_eq!(cur.position(), 4);
+//! assert_eq!(cursor.read_u32_le().unwrap(), 10);
+//! assert_eq!(cursor.position(), 4);
 //!
-//! // Seek back and re-read
-//! cur.seek(SeekFrom::Start(0)).unwrap();
-//! assert_eq!(cur.read_u32_le().unwrap(), 10);
+//! cursor.seek(SeekFrom::Start(0)).unwrap();
+//! assert_eq!(cursor.read_u32_le().unwrap(), 10);
 //! ```
 //!
-//! Writing with [`MutCursor`]:
+//! Writing to an owned vector:
 //!
 //! ```
-//! use nostdio::{MutCursor, WriteLe};
+//! use nostdio::{Cursor, WriteLe};
 //!
-//! let mut buf = Vec::new();
-//! let mut cur = MutCursor::new(&mut buf);
+//! let mut cursor = Cursor::new(Vec::new());
+//! cursor.write_u32_le(42).unwrap();
+//! cursor.write_u16_le(7).unwrap();
 //!
-//! cur.write_u32_le(42).unwrap();
-//! cur.write_u16_le(7).unwrap();
-//!
-//! assert_eq!(buf, [42, 0, 0, 0, 7, 0]);
+//! assert_eq!(cursor.into_inner(), [42, 0, 0, 0, 7, 0]);
 //! ```
 
-use alloc::vec::Vec;
+use alloc::{boxed::Box, string::String, vec::Vec};
 
-use crate::traits::{IoError, Read, Seek, SeekFrom, Write, invalid_seek};
+use crate::io::{
+    BufRead, IoError, IoSlice, IoSliceMut, Read, Seek, SeekFrom, Write, invalid_seek,
+    unexpected_eof,
+};
 
-/// Read-only cursor over `&[u8]` (`no_std` replacement for
-/// `std::io::Cursor<&[u8]>`).
+/// A cursor over in-memory byte storage.
 ///
-/// Wraps a byte slice and tracks a position that advances on each
-/// [`Read`] call.  Implements [`Seek`] for random access.
+/// Values implementing `AsRef<[u8]>` can be read and sought. `Vec<u8>` and
+/// `&mut Vec<u8>` can be written and grow as needed, while mutable slices,
+/// arrays, and boxed slices provide fixed-capacity writing.
 ///
-/// # Example
-///
-/// ```
-/// use nostdio::{SliceCursor, Read};
-///
-/// let data = b"hello";
-/// let mut cur = SliceCursor::new(data);
-///
-/// let mut buf = [0u8; 5];
-/// cur.read_exact(&mut buf).unwrap();
-/// assert_eq!(&buf, b"hello");
-/// assert_eq!(cur.remaining().len(), 0);
-/// ```
-#[derive(Debug, Clone)]
-pub struct SliceCursor<'a> {
-    data: &'a [u8],
-    pos: usize,
+/// The position may be beyond the end of the wrapped value. Reads then return
+/// end-of-file, while writes to a vector zero-fill the gap.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct Cursor<T> {
+    inner: T,
+    pos: u64,
 }
 
-impl<'a> SliceCursor<'a> {
-    /// Wrap `data` with the cursor starting at offset 0.
-    pub fn new(data: &'a [u8]) -> Self {
-        Self { data, pos: 0 }
+impl<T> Cursor<T> {
+    /// Create a cursor over `inner` at position zero.
+    #[must_use]
+    pub const fn new(inner: T) -> Self {
+        Self { inner, pos: 0 }
     }
 
-    /// Current byte offset within the slice.
-    pub fn position(&self) -> usize {
+    /// Consume the cursor and return the wrapped value.
+    #[must_use]
+    pub fn into_inner(self) -> T {
+        self.inner
+    }
+
+    /// Borrow the wrapped value.
+    #[must_use]
+    pub const fn get_ref(&self) -> &T {
+        &self.inner
+    }
+
+    /// Mutably borrow the wrapped value.
+    #[must_use]
+    pub const fn get_mut(&mut self) -> &mut T {
+        &mut self.inner
+    }
+
+    /// Return the current byte position.
+    #[must_use]
+    pub const fn position(&self) -> u64 {
         self.pos
     }
 
-    /// Sub-slice from the current position to the end.
-    pub fn remaining(&self) -> &[u8] {
-        &self.data[self.pos..]
-    }
-
-    /// Total length of the underlying slice.
-    pub fn len(&self) -> usize {
-        self.data.len()
-    }
-
-    /// Whether the underlying slice is empty.
-    pub fn is_empty(&self) -> bool {
-        self.data.is_empty()
-    }
-
-    /// Borrow the full underlying slice.
-    pub fn get_ref(&self) -> &[u8] {
-        self.data
+    /// Set the current byte position.
+    pub const fn set_position(&mut self, pos: u64) {
+        self.pos = pos;
     }
 }
 
-impl Read for SliceCursor<'_> {
+impl<T: AsRef<[u8]>> Read for Cursor<T> {
     fn read(&mut self, buf: &mut [u8]) -> Result<usize, IoError> {
-        let n = buf.len().min(self.data.len() - self.pos);
-        buf[..n].copy_from_slice(&self.data[self.pos..self.pos + n]);
-        self.pos += n;
-        Ok(n)
+        let remaining = remaining(self);
+        let count = buf.len().min(remaining.len());
+        buf[..count].copy_from_slice(&remaining[..count]);
+        self.pos = advance_position(self.pos, count)?;
+        Ok(count)
     }
-}
 
-impl Seek for SliceCursor<'_> {
-    fn seek(&mut self, pos: SeekFrom) -> Result<u64, IoError> {
-        let new = resolve_seek(self.pos, self.data.len(), pos)?;
-        if new > self.data.len() {
-            return Err(invalid_seek());
+    fn read_vectored(&mut self, bufs: &mut [IoSliceMut<'_>]) -> Result<usize, IoError> {
+        let mut read = 0;
+        for buf in bufs {
+            let count = self.read(buf)?;
+            read += count;
+            if count < buf.len() {
+                break;
+            }
         }
-        self.pos = new;
-        Ok(new as u64)
+        Ok(read)
+    }
+
+    fn read_exact(&mut self, buf: &mut [u8]) -> Result<(), IoError> {
+        let remaining = remaining(self);
+        if remaining.len() < buf.len() {
+            self.pos = u64::try_from(self.inner.as_ref().len()).map_err(|_| invalid_seek())?;
+            return Err(unexpected_eof());
+        }
+        buf.copy_from_slice(&remaining[..buf.len()]);
+        self.pos = advance_position(self.pos, buf.len())?;
+        Ok(())
+    }
+
+    fn read_to_end(&mut self, buf: &mut Vec<u8>) -> Result<usize, IoError> {
+        let remaining = remaining(self);
+        let count = remaining.len();
+        #[cfg(feature = "std")]
+        buf.try_reserve(count)?;
+        buf.extend_from_slice(remaining);
+        self.pos = advance_position(self.pos, count)?;
+        Ok(count)
+    }
+
+    fn read_to_string(&mut self, buf: &mut String) -> Result<usize, IoError> {
+        let remaining = remaining(self);
+        let string = core::str::from_utf8(remaining).map_err(|_| invalid_data())?;
+        let count = string.len();
+        #[cfg(feature = "std")]
+        buf.try_reserve(count)?;
+        buf.push_str(string);
+        self.pos = advance_position(self.pos, count)?;
+        Ok(count)
     }
 }
 
-/// Read/write cursor over `&mut Vec<u8>` (`no_std` replacement for
-/// `std::io::Cursor<&mut Vec<u8>>`).
-///
-/// Writes past the current length zero-extend the vector automatically.
-///
-/// # Example
-///
-/// ```
-/// use nostdio::{MutCursor, Write, Seek, SeekFrom};
-///
-/// let mut buf = Vec::new();
-/// let mut cur = MutCursor::new(&mut buf);
-///
-/// cur.write_all(b"hello").unwrap();
-/// assert_eq!(cur.position(), 5);
-///
-/// // Seek back and overwrite
-/// cur.seek(SeekFrom::Start(0)).unwrap();
-/// cur.write_all(b"HE").unwrap();
-///
-/// assert_eq!(&buf, b"HEllo");
-/// ```
-#[derive(Debug)]
-pub struct MutCursor<'a> {
-    buf: &'a mut Vec<u8>,
-    pos: usize,
-}
-
-impl<'a> MutCursor<'a> {
-    /// Wrap `buf` with the cursor starting at offset 0.
-    pub fn new(buf: &'a mut Vec<u8>) -> Self {
-        Self { buf, pos: 0 }
+impl<T: AsRef<[u8]>> BufRead for Cursor<T> {
+    fn fill_buf(&mut self) -> Result<&[u8], IoError> {
+        Ok(remaining(self))
     }
 
-    /// Current byte offset within the buffer.
-    pub fn position(&self) -> usize {
-        self.pos
-    }
-
-    /// Current byte offset as `u64`.
-    pub fn stream_position(&self) -> Result<u64, IoError> {
-        Ok(self.pos as u64)
+    fn consume(&mut self, amount: usize) {
+        let amount = u64::try_from(amount).expect("buffer length must fit in u64");
+        self.pos = self
+            .pos
+            .checked_add(amount)
+            .expect("cursor position overflow");
     }
 }
 
-impl Read for MutCursor<'_> {
-    fn read(&mut self, buf: &mut [u8]) -> Result<usize, IoError> {
-        let n = buf.len().min(self.buf.len() - self.pos);
-        buf[..n].copy_from_slice(&self.buf[self.pos..self.pos + n]);
-        self.pos += n;
-        Ok(n)
+impl<T: AsRef<[u8]>> Seek for Cursor<T> {
+    fn seek(&mut self, position: SeekFrom) -> Result<u64, IoError> {
+        self.pos = resolve_seek(self.pos, self.inner.as_ref().len(), position)?;
+        Ok(self.pos)
+    }
+
+    fn stream_position(&mut self) -> Result<u64, IoError> {
+        Ok(self.pos)
+    }
+
+    fn seek_relative(&mut self, offset: i64) -> Result<(), IoError> {
+        self.pos = apply_offset(self.pos, offset)?;
+        Ok(())
     }
 }
 
-impl Write for MutCursor<'_> {
+impl Write for Cursor<Vec<u8>> {
     fn write(&mut self, buf: &[u8]) -> Result<usize, IoError> {
-        let end = self.pos + buf.len();
-        if end > self.buf.len() {
-            self.buf.resize(end, 0);
-        }
-        self.buf[self.pos..end].copy_from_slice(buf);
-        self.pos = end;
-        Ok(buf.len())
+        write_vec(&mut self.inner, &mut self.pos, buf)
+    }
+
+    fn write_vectored(&mut self, bufs: &[IoSlice<'_>]) -> Result<usize, IoError> {
+        write_vec_vectored(&mut self.inner, &mut self.pos, bufs)
     }
 
     fn flush(&mut self) -> Result<(), IoError> {
         Ok(())
     }
-}
 
-impl Seek for MutCursor<'_> {
-    fn seek(&mut self, pos: SeekFrom) -> Result<u64, IoError> {
-        self.pos = resolve_seek(self.pos, self.buf.len(), pos)?;
-        Ok(self.pos as u64)
+    fn write_all(&mut self, buf: &[u8]) -> Result<(), IoError> {
+        write_vec(&mut self.inner, &mut self.pos, buf).map(|_| ())
     }
 }
 
-/// Shared seek-position arithmetic for both cursor types.
-fn resolve_seek(cur: usize, len: usize, pos: SeekFrom) -> Result<usize, IoError> {
-    match pos {
-        SeekFrom::Start(n) => Ok(n as usize),
-        SeekFrom::Current(n) => if n >= 0 {
-            cur.checked_add(n as usize)
-        } else {
-            cur.checked_sub((-n) as usize)
+impl Write for Cursor<&mut Vec<u8>> {
+    fn write(&mut self, buf: &[u8]) -> Result<usize, IoError> {
+        write_vec(self.inner, &mut self.pos, buf)
+    }
+
+    fn write_vectored(&mut self, bufs: &[IoSlice<'_>]) -> Result<usize, IoError> {
+        write_vec_vectored(self.inner, &mut self.pos, bufs)
+    }
+
+    fn flush(&mut self) -> Result<(), IoError> {
+        Ok(())
+    }
+
+    fn write_all(&mut self, buf: &[u8]) -> Result<(), IoError> {
+        write_vec(self.inner, &mut self.pos, buf).map(|_| ())
+    }
+}
+
+impl Write for Cursor<&mut [u8]> {
+    fn write(&mut self, buf: &[u8]) -> Result<usize, IoError> {
+        write_fixed(self.inner, &mut self.pos, buf)
+    }
+
+    fn write_vectored(&mut self, bufs: &[IoSlice<'_>]) -> Result<usize, IoError> {
+        write_fixed_vectored(self.inner, &mut self.pos, bufs)
+    }
+
+    fn flush(&mut self) -> Result<(), IoError> {
+        Ok(())
+    }
+
+    fn write_all(&mut self, buf: &[u8]) -> Result<(), IoError> {
+        write_fixed_all(self.inner, &mut self.pos, buf)
+    }
+}
+
+impl<const N: usize> Write for Cursor<[u8; N]> {
+    fn write(&mut self, buf: &[u8]) -> Result<usize, IoError> {
+        write_fixed(&mut self.inner, &mut self.pos, buf)
+    }
+
+    fn write_vectored(&mut self, bufs: &[IoSlice<'_>]) -> Result<usize, IoError> {
+        write_fixed_vectored(&mut self.inner, &mut self.pos, bufs)
+    }
+
+    fn flush(&mut self) -> Result<(), IoError> {
+        Ok(())
+    }
+
+    fn write_all(&mut self, buf: &[u8]) -> Result<(), IoError> {
+        write_fixed_all(&mut self.inner, &mut self.pos, buf)
+    }
+}
+
+impl Write for Cursor<Box<[u8]>> {
+    fn write(&mut self, buf: &[u8]) -> Result<usize, IoError> {
+        write_fixed(&mut self.inner, &mut self.pos, buf)
+    }
+
+    fn write_vectored(&mut self, bufs: &[IoSlice<'_>]) -> Result<usize, IoError> {
+        write_fixed_vectored(&mut self.inner, &mut self.pos, bufs)
+    }
+
+    fn flush(&mut self) -> Result<(), IoError> {
+        Ok(())
+    }
+
+    fn write_all(&mut self, buf: &[u8]) -> Result<(), IoError> {
+        write_fixed_all(&mut self.inner, &mut self.pos, buf)
+    }
+}
+
+fn remaining<T: AsRef<[u8]>>(cursor: &Cursor<T>) -> &[u8] {
+    let data = cursor.inner.as_ref();
+    let position = usize::try_from(cursor.pos)
+        .unwrap_or(data.len())
+        .min(data.len());
+    &data[position..]
+}
+
+fn write_fixed(inner: &mut [u8], pos: &mut u64, buf: &[u8]) -> Result<usize, IoError> {
+    let start = usize::try_from(*pos)
+        .unwrap_or(inner.len())
+        .min(inner.len());
+    let count = buf.len().min(inner.len() - start);
+    inner[start..start + count].copy_from_slice(&buf[..count]);
+    *pos = advance_position(*pos, count)?;
+    Ok(count)
+}
+
+fn write_fixed_vectored(
+    inner: &mut [u8],
+    pos: &mut u64,
+    bufs: &[IoSlice<'_>],
+) -> Result<usize, IoError> {
+    let mut written = 0;
+    for buf in bufs {
+        let count = write_fixed(inner, pos, buf)?;
+        written += count;
+        if count < buf.len() {
+            break;
         }
-        .ok_or(invalid_seek()),
-        SeekFrom::End(n) => if n >= 0 {
-            len.checked_add(n as usize)
-        } else {
-            len.checked_sub((-n) as usize)
-        }
-        .ok_or(invalid_seek()),
+    }
+    Ok(written)
+}
+
+fn write_fixed_all(inner: &mut [u8], pos: &mut u64, buf: &[u8]) -> Result<(), IoError> {
+    if write_fixed(inner, pos, buf)? == buf.len() {
+        Ok(())
+    } else {
+        Err(write_zero())
+    }
+}
+
+fn write_vec(inner: &mut Vec<u8>, pos: &mut u64, buf: &[u8]) -> Result<usize, IoError> {
+    let start = reserve_and_pad(inner, *pos, buf.len())?;
+    let end = start.saturating_add(buf.len());
+    if end > inner.len() {
+        inner.resize(end, 0);
+    }
+    inner[start..end].copy_from_slice(buf);
+    *pos = advance_position(*pos, buf.len())?;
+    Ok(buf.len())
+}
+
+fn write_vec_vectored(
+    inner: &mut Vec<u8>,
+    pos: &mut u64,
+    bufs: &[IoSlice<'_>],
+) -> Result<usize, IoError> {
+    let total = bufs
+        .iter()
+        .fold(0usize, |sum, buf| sum.saturating_add(buf.len()));
+    let start = reserve_and_pad(inner, *pos, total)?;
+    let end = start.saturating_add(total);
+    if end > inner.len() {
+        inner.resize(end, 0);
+    }
+
+    let mut offset = start;
+    for buf in bufs {
+        let next = offset + buf.len();
+        inner[offset..next].copy_from_slice(buf);
+        offset = next;
+    }
+
+    *pos = advance_position(*pos, total)?;
+    Ok(total)
+}
+
+fn reserve_and_pad(inner: &mut Vec<u8>, pos: u64, additional: usize) -> Result<usize, IoError> {
+    let start = usize::try_from(pos).map_err(|_| invalid_seek())?;
+    let desired_capacity = start.saturating_add(additional);
+    if desired_capacity > inner.capacity() {
+        inner.reserve(desired_capacity - inner.len());
+    }
+    if start > inner.len() {
+        inner.resize(start, 0);
+    }
+    Ok(start)
+}
+
+fn advance_position(pos: u64, count: usize) -> Result<u64, IoError> {
+    let count = u64::try_from(count).map_err(|_| invalid_seek())?;
+    pos.checked_add(count).ok_or(invalid_seek())
+}
+
+fn resolve_seek(current: u64, len: usize, position: SeekFrom) -> Result<u64, IoError> {
+    match position {
+        SeekFrom::Start(position) => Ok(position),
+        SeekFrom::Current(offset) => apply_offset(current, offset),
+        SeekFrom::End(offset) => apply_offset(len as u64, offset),
+    }
+}
+
+fn apply_offset(base: u64, offset: i64) -> Result<u64, IoError> {
+    if offset.is_negative() {
+        base.checked_sub(offset.unsigned_abs())
+    } else {
+        base.checked_add(offset.unsigned_abs())
+    }
+    .ok_or(invalid_seek())
+}
+
+fn write_zero() -> IoError {
+    #[cfg(feature = "std")]
+    {
+        std::io::Error::new(
+            std::io::ErrorKind::WriteZero,
+            "failed to write whole buffer",
+        )
+    }
+    #[cfg(not(feature = "std"))]
+    {
+        IoError::WriteZero
+    }
+}
+
+fn invalid_data() -> IoError {
+    #[cfg(feature = "std")]
+    {
+        std::io::Error::new(std::io::ErrorKind::InvalidData, "invalid data")
+    }
+    #[cfg(not(feature = "std"))]
+    {
+        IoError::InvalidData
     }
 }

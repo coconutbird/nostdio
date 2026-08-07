@@ -1,3 +1,5 @@
+//! Integration tests for progress reporting.
+
 use nostdio::*;
 
 #[test]

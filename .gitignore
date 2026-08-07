@@ -1,5 +1,6 @@
 # Ignore build artifacts
 /target
+/Cargo.lock
 
 # OS Files
 .DS_Store
