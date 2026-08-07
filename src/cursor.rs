@@ -63,31 +63,37 @@ pub struct SliceCursor<'a> {
 
 impl<'a> SliceCursor<'a> {
     /// Wrap `data` with the cursor starting at offset 0.
+    #[must_use]
     pub fn new(data: &'a [u8]) -> Self {
         Self { data, pos: 0 }
     }
 
     /// Current byte offset within the slice.
+    #[must_use]
     pub fn position(&self) -> usize {
         self.pos
     }
 
     /// Sub-slice from the current position to the end.
+    #[must_use]
     pub fn remaining(&self) -> &[u8] {
         &self.data[self.pos..]
     }
 
     /// Total length of the underlying slice.
+    #[must_use]
     pub fn len(&self) -> usize {
         self.data.len()
     }
 
     /// Whether the underlying slice is empty.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.data.is_empty()
     }
 
     /// Borrow the full underlying slice.
+    #[must_use]
     pub fn get_ref(&self) -> &[u8] {
         self.data
     }
@@ -148,11 +154,16 @@ impl<'a> MutCursor<'a> {
     }
 
     /// Current byte offset within the buffer.
+    #[must_use]
     pub fn position(&self) -> usize {
         self.pos
     }
 
     /// Current byte offset as `u64`.
+    ///
+    /// # Errors
+    ///
+    /// This implementation is infallible.
     pub fn stream_position(&self) -> Result<u64, IoError> {
         Ok(self.pos as u64)
     }
@@ -193,18 +204,18 @@ impl Seek for MutCursor<'_> {
 /// Shared seek-position arithmetic for both cursor types.
 fn resolve_seek(cur: usize, len: usize, pos: SeekFrom) -> Result<usize, IoError> {
     match pos {
-        SeekFrom::Start(n) => Ok(n as usize),
-        SeekFrom::Current(n) => if n >= 0 {
-            cur.checked_add(n as usize)
-        } else {
-            cur.checked_sub((-n) as usize)
-        }
-        .ok_or(invalid_seek()),
-        SeekFrom::End(n) => if n >= 0 {
-            len.checked_add(n as usize)
-        } else {
-            len.checked_sub((-n) as usize)
-        }
-        .ok_or(invalid_seek()),
+        SeekFrom::Start(n) => usize::try_from(n).map_err(|_| invalid_seek()),
+        SeekFrom::Current(n) => apply_offset(cur, n),
+        SeekFrom::End(n) => apply_offset(len, n),
     }
+}
+
+fn apply_offset(base: usize, offset: i64) -> Result<usize, IoError> {
+    let magnitude = usize::try_from(offset.unsigned_abs()).map_err(|_| invalid_seek())?;
+    if offset.is_negative() {
+        base.checked_sub(magnitude)
+    } else {
+        base.checked_add(magnitude)
+    }
+    .ok_or(invalid_seek())
 }

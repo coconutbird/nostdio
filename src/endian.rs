@@ -37,7 +37,7 @@ use crate::write::{WriteBe, WriteLe};
 pub enum Endian {
     /// Least-significant byte first (x86, ARM default).
     Little,
-    /// Most-significant byte first (PowerPC, network order).
+    /// Most-significant byte first (`PowerPC`, network order).
     Big,
 }
 
@@ -53,16 +53,28 @@ pub enum Endian {
 /// ```
 pub trait ReadEndian: ReadLe + ReadBe {
     /// Read a `u8` (endianness is irrelevant, parameter accepted for uniformity).
+    ///
+    /// # Errors
+    ///
+    /// Propagates an error from the underlying reader.
     fn read_u8(&mut self, _e: Endian) -> Result<u8, IoError> {
         self.read_u8_le()
     }
 
     /// Read an `i8` (endianness is irrelevant, parameter accepted for uniformity).
+    ///
+    /// # Errors
+    ///
+    /// Propagates an error from the underlying reader.
     fn read_i8(&mut self, _e: Endian) -> Result<i8, IoError> {
         self.read_i8_le()
     }
 
     /// Read a `u16` with the given byte order.
+    ///
+    /// # Errors
+    ///
+    /// Propagates an error from the underlying reader.
     fn read_u16(&mut self, e: Endian) -> Result<u16, IoError> {
         match e {
             Endian::Little => self.read_u16_le(),
@@ -71,6 +83,10 @@ pub trait ReadEndian: ReadLe + ReadBe {
     }
 
     /// Read an `i16` with the given byte order.
+    ///
+    /// # Errors
+    ///
+    /// Propagates an error from the underlying reader.
     fn read_i16(&mut self, e: Endian) -> Result<i16, IoError> {
         match e {
             Endian::Little => self.read_i16_le(),
@@ -79,6 +95,10 @@ pub trait ReadEndian: ReadLe + ReadBe {
     }
 
     /// Read a `u32` with the given byte order.
+    ///
+    /// # Errors
+    ///
+    /// Propagates an error from the underlying reader.
     fn read_u32(&mut self, e: Endian) -> Result<u32, IoError> {
         match e {
             Endian::Little => self.read_u32_le(),
@@ -87,6 +107,10 @@ pub trait ReadEndian: ReadLe + ReadBe {
     }
 
     /// Read an `i32` with the given byte order.
+    ///
+    /// # Errors
+    ///
+    /// Propagates an error from the underlying reader.
     fn read_i32(&mut self, e: Endian) -> Result<i32, IoError> {
         match e {
             Endian::Little => self.read_i32_le(),
@@ -95,6 +119,10 @@ pub trait ReadEndian: ReadLe + ReadBe {
     }
 
     /// Read a `u64` with the given byte order.
+    ///
+    /// # Errors
+    ///
+    /// Propagates an error from the underlying reader.
     fn read_u64(&mut self, e: Endian) -> Result<u64, IoError> {
         match e {
             Endian::Little => self.read_u64_le(),
@@ -103,6 +131,10 @@ pub trait ReadEndian: ReadLe + ReadBe {
     }
 
     /// Read an `i64` with the given byte order.
+    ///
+    /// # Errors
+    ///
+    /// Propagates an error from the underlying reader.
     fn read_i64(&mut self, e: Endian) -> Result<i64, IoError> {
         match e {
             Endian::Little => self.read_i64_le(),
@@ -111,6 +143,10 @@ pub trait ReadEndian: ReadLe + ReadBe {
     }
 
     /// Read an `f32` with the given byte order.
+    ///
+    /// # Errors
+    ///
+    /// Propagates an error from the underlying reader.
     fn read_f32(&mut self, e: Endian) -> Result<f32, IoError> {
         match e {
             Endian::Little => self.read_f32_le(),
@@ -119,6 +155,10 @@ pub trait ReadEndian: ReadLe + ReadBe {
     }
 
     /// Read an `f64` with the given byte order.
+    ///
+    /// # Errors
+    ///
+    /// Propagates an error from the underlying reader.
     fn read_f64(&mut self, e: Endian) -> Result<f64, IoError> {
         match e {
             Endian::Little => self.read_f64_le(),
@@ -140,16 +180,28 @@ pub trait ReadEndian: ReadLe + ReadBe {
 /// ```
 pub trait WriteEndian: WriteLe + WriteBe {
     /// Write a `u8` (endianness is irrelevant, parameter accepted for uniformity).
+    ///
+    /// # Errors
+    ///
+    /// Propagates an error from the underlying writer.
     fn write_u8(&mut self, v: u8, _e: Endian) -> Result<(), IoError> {
         self.write_u8_le(v)
     }
 
     /// Write an `i8` (endianness is irrelevant, parameter accepted for uniformity).
+    ///
+    /// # Errors
+    ///
+    /// Propagates an error from the underlying writer.
     fn write_i8(&mut self, v: i8, _e: Endian) -> Result<(), IoError> {
         self.write_i8_le(v)
     }
 
     /// Write a `u16` with the given byte order.
+    ///
+    /// # Errors
+    ///
+    /// Propagates an error from the underlying writer.
     fn write_u16(&mut self, v: u16, e: Endian) -> Result<(), IoError> {
         match e {
             Endian::Little => self.write_u16_le(v),
@@ -158,6 +210,10 @@ pub trait WriteEndian: WriteLe + WriteBe {
     }
 
     /// Write an `i16` with the given byte order.
+    ///
+    /// # Errors
+    ///
+    /// Propagates an error from the underlying writer.
     fn write_i16(&mut self, v: i16, e: Endian) -> Result<(), IoError> {
         match e {
             Endian::Little => self.write_i16_le(v),
@@ -166,6 +222,10 @@ pub trait WriteEndian: WriteLe + WriteBe {
     }
 
     /// Write a `u32` with the given byte order.
+    ///
+    /// # Errors
+    ///
+    /// Propagates an error from the underlying writer.
     fn write_u32(&mut self, v: u32, e: Endian) -> Result<(), IoError> {
         match e {
             Endian::Little => self.write_u32_le(v),
@@ -174,6 +234,10 @@ pub trait WriteEndian: WriteLe + WriteBe {
     }
 
     /// Write an `i32` with the given byte order.
+    ///
+    /// # Errors
+    ///
+    /// Propagates an error from the underlying writer.
     fn write_i32(&mut self, v: i32, e: Endian) -> Result<(), IoError> {
         match e {
             Endian::Little => self.write_i32_le(v),
@@ -182,6 +246,10 @@ pub trait WriteEndian: WriteLe + WriteBe {
     }
 
     /// Write a `u64` with the given byte order.
+    ///
+    /// # Errors
+    ///
+    /// Propagates an error from the underlying writer.
     fn write_u64(&mut self, v: u64, e: Endian) -> Result<(), IoError> {
         match e {
             Endian::Little => self.write_u64_le(v),
@@ -190,6 +258,10 @@ pub trait WriteEndian: WriteLe + WriteBe {
     }
 
     /// Write an `i64` with the given byte order.
+    ///
+    /// # Errors
+    ///
+    /// Propagates an error from the underlying writer.
     fn write_i64(&mut self, v: i64, e: Endian) -> Result<(), IoError> {
         match e {
             Endian::Little => self.write_i64_le(v),
@@ -198,6 +270,10 @@ pub trait WriteEndian: WriteLe + WriteBe {
     }
 
     /// Write an `f32` with the given byte order.
+    ///
+    /// # Errors
+    ///
+    /// Propagates an error from the underlying writer.
     fn write_f32(&mut self, v: f32, e: Endian) -> Result<(), IoError> {
         match e {
             Endian::Little => self.write_f32_le(v),
@@ -206,6 +282,10 @@ pub trait WriteEndian: WriteLe + WriteBe {
     }
 
     /// Write an `f64` with the given byte order.
+    ///
+    /// # Errors
+    ///
+    /// Propagates an error from the underlying writer.
     fn write_f64(&mut self, v: f64, e: Endian) -> Result<(), IoError> {
         match e {
             Endian::Little => self.write_f64_le(v),

@@ -15,3 +15,9 @@ categories = ["no-std", "embedded"]
 default = []
 ## Re-export `std::io` types instead of the built-in no_std replacements.
 std = []
+
+[lints.rust]
+missing_docs = "deny"
+
+[lints.clippy]
+pedantic = { level = "deny", priority = -1 }

@@ -47,9 +47,18 @@ pub trait Read {
     /// Pull bytes from this source into `buf`, returning how many were read.
     ///
     /// A return value of `0` signals end-of-stream.
+    ///
+    /// # Errors
+    ///
+    /// Returns an I/O error when bytes cannot be read.
     fn read(&mut self, buf: &mut [u8]) -> Result<usize, IoError>;
 
     /// Read exactly `buf.len()` bytes or fail with [`IoError::UnexpectedEof`].
+    ///
+    /// # Errors
+    ///
+    /// Returns [`IoError::UnexpectedEof`] if the stream ends before filling `buf`,
+    /// or propagates an error returned by [`Read::read`].
     fn read_exact(&mut self, buf: &mut [u8]) -> Result<(), IoError> {
         let mut filled = 0;
         while filled < buf.len() {
@@ -66,9 +75,18 @@ pub trait Read {
 #[cfg(not(feature = "std"))]
 pub trait Seek {
     /// Move the cursor to `pos`, returning the new absolute offset.
+    ///
+    /// # Errors
+    ///
+    /// Returns an I/O error when the requested position is invalid or cannot be
+    /// reached.
     fn seek(&mut self, pos: SeekFrom) -> Result<u64, IoError>;
 
     /// Return the current stream position (shorthand for `seek(Current(0))`).
+    ///
+    /// # Errors
+    ///
+    /// Propagates an error returned by [`Seek::seek`].
     fn stream_position(&mut self) -> Result<u64, IoError> {
         self.seek(SeekFrom::Current(0))
     }
@@ -78,12 +96,25 @@ pub trait Seek {
 #[cfg(not(feature = "std"))]
 pub trait Write {
     /// Write bytes from `buf`, returning how many were accepted.
+    ///
+    /// # Errors
+    ///
+    /// Returns an I/O error when bytes cannot be written.
     fn write(&mut self, buf: &[u8]) -> Result<usize, IoError>;
 
     /// Flush any buffered data to the underlying sink.
+    ///
+    /// # Errors
+    ///
+    /// Returns an I/O error when buffered data cannot be flushed.
     fn flush(&mut self) -> Result<(), IoError>;
 
     /// Write the entire buffer or fail with [`IoError::UnexpectedEof`].
+    ///
+    /// # Errors
+    ///
+    /// Returns [`IoError::UnexpectedEof`] if the writer accepts no more bytes,
+    /// or propagates an error returned by [`Write::write`].
     fn write_all(&mut self, mut buf: &[u8]) -> Result<(), IoError> {
         while !buf.is_empty() {
             match self.write(buf)? {
@@ -150,6 +181,7 @@ impl Write for Vec<u8> {
 
 /// Construct an "unexpected EOF" [`IoError`].
 #[inline]
+#[must_use]
 pub fn unexpected_eof() -> IoError {
     #[cfg(feature = "std")]
     {
@@ -163,6 +195,7 @@ pub fn unexpected_eof() -> IoError {
 
 /// Construct an "invalid seek" [`IoError`].
 #[inline]
+#[must_use]
 pub fn invalid_seek() -> IoError {
     #[cfg(feature = "std")]
     {
@@ -176,6 +209,7 @@ pub fn invalid_seek() -> IoError {
 
 /// Returns `true` when `err` represents an unexpected-EOF condition.
 #[inline]
+#[must_use]
 pub fn is_unexpected_eof(err: &IoError) -> bool {
     #[cfg(feature = "std")]
     {

@@ -1,3 +1,5 @@
+//! Integration tests for reading helpers.
+
 use nostdio::*;
 
 #[test]

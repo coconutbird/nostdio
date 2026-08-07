@@ -30,6 +30,10 @@ use crate::traits::{IoError, Read};
 /// ```
 pub trait ReadLe: Read {
     /// Read a `u8` in little-endian byte order (identity, but named for consistency).
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the underlying reader cannot supply the required bytes.
     fn read_u8_le(&mut self) -> Result<u8, IoError> {
         let mut buf = [0u8; 1];
         self.read_exact(&mut buf)?;
@@ -37,11 +41,21 @@ pub trait ReadLe: Read {
     }
 
     /// Read an `i8` in little-endian byte order (identity, but named for consistency).
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the underlying reader cannot supply the required bytes.
     fn read_i8_le(&mut self) -> Result<i8, IoError> {
-        Ok(self.read_u8_le()? as i8)
+        let mut buf = [0u8; 1];
+        self.read_exact(&mut buf)?;
+        Ok(i8::from_le_bytes(buf))
     }
 
     /// Read a `u16` in little-endian byte order.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the underlying reader cannot supply the required bytes.
     fn read_u16_le(&mut self) -> Result<u16, IoError> {
         let mut buf = [0u8; 2];
         self.read_exact(&mut buf)?;
@@ -49,6 +63,10 @@ pub trait ReadLe: Read {
     }
 
     /// Read an `i16` in little-endian byte order.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the underlying reader cannot supply the required bytes.
     fn read_i16_le(&mut self) -> Result<i16, IoError> {
         let mut buf = [0u8; 2];
         self.read_exact(&mut buf)?;
@@ -56,6 +74,10 @@ pub trait ReadLe: Read {
     }
 
     /// Read a `u32` in little-endian byte order.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the underlying reader cannot supply the required bytes.
     fn read_u32_le(&mut self) -> Result<u32, IoError> {
         let mut buf = [0u8; 4];
         self.read_exact(&mut buf)?;
@@ -63,6 +85,10 @@ pub trait ReadLe: Read {
     }
 
     /// Read an `i32` in little-endian byte order.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the underlying reader cannot supply the required bytes.
     fn read_i32_le(&mut self) -> Result<i32, IoError> {
         let mut buf = [0u8; 4];
         self.read_exact(&mut buf)?;
@@ -70,6 +96,10 @@ pub trait ReadLe: Read {
     }
 
     /// Read a `u64` in little-endian byte order.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the underlying reader cannot supply the required bytes.
     fn read_u64_le(&mut self) -> Result<u64, IoError> {
         let mut buf = [0u8; 8];
         self.read_exact(&mut buf)?;
@@ -77,6 +107,10 @@ pub trait ReadLe: Read {
     }
 
     /// Read an `i64` in little-endian byte order.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the underlying reader cannot supply the required bytes.
     fn read_i64_le(&mut self) -> Result<i64, IoError> {
         let mut buf = [0u8; 8];
         self.read_exact(&mut buf)?;
@@ -84,6 +118,10 @@ pub trait ReadLe: Read {
     }
 
     /// Read an `f32` in little-endian byte order.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the underlying reader cannot supply the required bytes.
     fn read_f32_le(&mut self) -> Result<f32, IoError> {
         let mut buf = [0u8; 4];
         self.read_exact(&mut buf)?;
@@ -91,6 +129,10 @@ pub trait ReadLe: Read {
     }
 
     /// Read an `f64` in little-endian byte order.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the underlying reader cannot supply the required bytes.
     fn read_f64_le(&mut self) -> Result<f64, IoError> {
         let mut buf = [0u8; 8];
         self.read_exact(&mut buf)?;
@@ -117,6 +159,10 @@ impl<T: Read + ?Sized> ReadLe for T {}
 /// ```
 pub trait ReadBe: Read {
     /// Read a `u8` in big-endian byte order (identity, but named for consistency).
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the underlying reader cannot supply the required bytes.
     fn read_u8_be(&mut self) -> Result<u8, IoError> {
         let mut buf = [0u8; 1];
         self.read_exact(&mut buf)?;
@@ -124,11 +170,21 @@ pub trait ReadBe: Read {
     }
 
     /// Read an `i8` in big-endian byte order (identity, but named for consistency).
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the underlying reader cannot supply the required bytes.
     fn read_i8_be(&mut self) -> Result<i8, IoError> {
-        Ok(self.read_u8_be()? as i8)
+        let mut buf = [0u8; 1];
+        self.read_exact(&mut buf)?;
+        Ok(i8::from_be_bytes(buf))
     }
 
     /// Read a `u16` in big-endian byte order.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the underlying reader cannot supply the required bytes.
     fn read_u16_be(&mut self) -> Result<u16, IoError> {
         let mut buf = [0u8; 2];
         self.read_exact(&mut buf)?;
@@ -136,6 +192,10 @@ pub trait ReadBe: Read {
     }
 
     /// Read an `i16` in big-endian byte order.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the underlying reader cannot supply the required bytes.
     fn read_i16_be(&mut self) -> Result<i16, IoError> {
         let mut buf = [0u8; 2];
         self.read_exact(&mut buf)?;
@@ -143,6 +203,10 @@ pub trait ReadBe: Read {
     }
 
     /// Read a `u32` in big-endian byte order.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the underlying reader cannot supply the required bytes.
     fn read_u32_be(&mut self) -> Result<u32, IoError> {
         let mut buf = [0u8; 4];
         self.read_exact(&mut buf)?;
@@ -150,6 +214,10 @@ pub trait ReadBe: Read {
     }
 
     /// Read an `i32` in big-endian byte order.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the underlying reader cannot supply the required bytes.
     fn read_i32_be(&mut self) -> Result<i32, IoError> {
         let mut buf = [0u8; 4];
         self.read_exact(&mut buf)?;
@@ -157,6 +225,10 @@ pub trait ReadBe: Read {
     }
 
     /// Read a `u64` in big-endian byte order.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the underlying reader cannot supply the required bytes.
     fn read_u64_be(&mut self) -> Result<u64, IoError> {
         let mut buf = [0u8; 8];
         self.read_exact(&mut buf)?;
@@ -164,6 +236,10 @@ pub trait ReadBe: Read {
     }
 
     /// Read an `i64` in big-endian byte order.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the underlying reader cannot supply the required bytes.
     fn read_i64_be(&mut self) -> Result<i64, IoError> {
         let mut buf = [0u8; 8];
         self.read_exact(&mut buf)?;
@@ -171,6 +247,10 @@ pub trait ReadBe: Read {
     }
 
     /// Read an `f32` in big-endian byte order.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the underlying reader cannot supply the required bytes.
     fn read_f32_be(&mut self) -> Result<f32, IoError> {
         let mut buf = [0u8; 4];
         self.read_exact(&mut buf)?;
@@ -178,6 +258,10 @@ pub trait ReadBe: Read {
     }
 
     /// Read an `f64` in big-endian byte order.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the underlying reader cannot supply the required bytes.
     fn read_f64_be(&mut self) -> Result<f64, IoError> {
         let mut buf = [0u8; 8];
         self.read_exact(&mut buf)?;
@@ -202,6 +286,7 @@ impl<T: Read + ?Sized> ReadBe for T {}
 /// assert_eq!(read_null_terminated_string(b"no null"), "no null");
 /// assert_eq!(read_null_terminated_string(b"\0"), "");
 /// ```
+#[must_use]
 pub fn read_null_terminated_string(data: &[u8]) -> alloc::string::String {
     let end = data.iter().position(|&b| b == 0).unwrap_or(data.len());
     alloc::string::String::from_utf8_lossy(&data[..end]).into_owned()

@@ -34,51 +34,91 @@ use crate::traits::{IoError, Write};
 /// ```
 pub trait WriteLe: Write {
     /// Write a `u8` in little-endian byte order (identity, but named for consistency).
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the underlying writer cannot write the value.
     fn write_u8_le(&mut self, v: u8) -> Result<(), IoError> {
         self.write_all(&[v])
     }
 
     /// Write an `i8` in little-endian byte order (identity, but named for consistency).
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the underlying writer cannot write the value.
     fn write_i8_le(&mut self, v: i8) -> Result<(), IoError> {
         self.write_all(&v.to_le_bytes())
     }
 
     /// Write a `u16` in little-endian byte order.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the underlying writer cannot write the value.
     fn write_u16_le(&mut self, v: u16) -> Result<(), IoError> {
         self.write_all(&v.to_le_bytes())
     }
 
     /// Write an `i16` in little-endian byte order.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the underlying writer cannot write the value.
     fn write_i16_le(&mut self, v: i16) -> Result<(), IoError> {
         self.write_all(&v.to_le_bytes())
     }
 
     /// Write a `u32` in little-endian byte order.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the underlying writer cannot write the value.
     fn write_u32_le(&mut self, v: u32) -> Result<(), IoError> {
         self.write_all(&v.to_le_bytes())
     }
 
     /// Write an `i32` in little-endian byte order.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the underlying writer cannot write the value.
     fn write_i32_le(&mut self, v: i32) -> Result<(), IoError> {
         self.write_all(&v.to_le_bytes())
     }
 
     /// Write a `u64` in little-endian byte order.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the underlying writer cannot write the value.
     fn write_u64_le(&mut self, v: u64) -> Result<(), IoError> {
         self.write_all(&v.to_le_bytes())
     }
 
     /// Write an `i64` in little-endian byte order.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the underlying writer cannot write the value.
     fn write_i64_le(&mut self, v: i64) -> Result<(), IoError> {
         self.write_all(&v.to_le_bytes())
     }
 
     /// Write an `f32` in little-endian byte order.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the underlying writer cannot write the value.
     fn write_f32_le(&mut self, v: f32) -> Result<(), IoError> {
         self.write_all(&v.to_le_bytes())
     }
 
     /// Write an `f64` in little-endian byte order.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the underlying writer cannot write the value.
     fn write_f64_le(&mut self, v: f64) -> Result<(), IoError> {
         self.write_all(&v.to_le_bytes())
     }
@@ -103,51 +143,91 @@ impl<T: Write + ?Sized> WriteLe for T {}
 /// ```
 pub trait WriteBe: Write {
     /// Write a `u8` in big-endian byte order (identity, but named for consistency).
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the underlying writer cannot write the value.
     fn write_u8_be(&mut self, v: u8) -> Result<(), IoError> {
         self.write_all(&[v])
     }
 
     /// Write an `i8` in big-endian byte order (identity, but named for consistency).
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the underlying writer cannot write the value.
     fn write_i8_be(&mut self, v: i8) -> Result<(), IoError> {
         self.write_all(&v.to_be_bytes())
     }
 
     /// Write a `u16` in big-endian byte order.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the underlying writer cannot write the value.
     fn write_u16_be(&mut self, v: u16) -> Result<(), IoError> {
         self.write_all(&v.to_be_bytes())
     }
 
     /// Write an `i16` in big-endian byte order.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the underlying writer cannot write the value.
     fn write_i16_be(&mut self, v: i16) -> Result<(), IoError> {
         self.write_all(&v.to_be_bytes())
     }
 
     /// Write a `u32` in big-endian byte order.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the underlying writer cannot write the value.
     fn write_u32_be(&mut self, v: u32) -> Result<(), IoError> {
         self.write_all(&v.to_be_bytes())
     }
 
     /// Write an `i32` in big-endian byte order.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the underlying writer cannot write the value.
     fn write_i32_be(&mut self, v: i32) -> Result<(), IoError> {
         self.write_all(&v.to_be_bytes())
     }
 
     /// Write a `u64` in big-endian byte order.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the underlying writer cannot write the value.
     fn write_u64_be(&mut self, v: u64) -> Result<(), IoError> {
         self.write_all(&v.to_be_bytes())
     }
 
     /// Write an `i64` in big-endian byte order.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the underlying writer cannot write the value.
     fn write_i64_be(&mut self, v: i64) -> Result<(), IoError> {
         self.write_all(&v.to_be_bytes())
     }
 
     /// Write an `f32` in big-endian byte order.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the underlying writer cannot write the value.
     fn write_f32_be(&mut self, v: f32) -> Result<(), IoError> {
         self.write_all(&v.to_be_bytes())
     }
 
     /// Write an `f64` in big-endian byte order.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the underlying writer cannot write the value.
     fn write_f64_be(&mut self, v: f64) -> Result<(), IoError> {
         self.write_all(&v.to_be_bytes())
     }

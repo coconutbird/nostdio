@@ -1,3 +1,5 @@
+//! Integration tests for read-only and mutable cursors.
+
 use nostdio::*;
 
 #[test]

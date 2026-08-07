@@ -1,3 +1,5 @@
+//! Integration tests for the core I/O traits.
+
 use nostdio::*;
 
 #[test]
