@@ -1,5 +1,7 @@
 # nostdio
 
+[![crates.io](https://img.shields.io/crates/v/nostdio.svg)](https://crates.io/crates/nostdio)
+
 `nostdio` provides `no_std`-compatible I/O traits and helpers for working with
 byte streams in embedded, bare-metal, and standard-library applications.
 
@@ -63,14 +65,14 @@ The `std` feature is disabled by default:
 
 ```toml
 [dependencies]
-nostdio = "0.1"
+nostdio = "0.2"
 ```
 
 Enable it when interoperability with the standard I/O traits is required:
 
 ```toml
 [dependencies]
-nostdio = { version = "0.1", features = ["std"] }
+nostdio = { version = "0.2", features = ["std"] }
 ```
 
 Without `std`, the crate provides compact replacements for the core operations
@@ -89,6 +91,14 @@ including `bytes`, `chain`, `take`, `read_until`, `read_line`, `split`, and
 compatible reader or writer. They support every fixed-width integer type
 through `u128` and `i128`, along with `f32` and `f64`. `ReadEndian` and
 `WriteEndian` accept an `Endian` value when byte order is selected at runtime.
+
+## Migrating from 0.1
+
+Version 0.2 replaces `SliceCursor` and `MutCursor` with the generic
+`Cursor<T>`. Use `Cursor::new(data)` for borrowed or owned readable storage and
+`Cursor::new(&mut buffer)` for a borrowed `Vec<u8>`. Cursor positions are now
+`u64`, and seeking follows `std::io::Cursor`, including positions beyond the
+end of the wrapped storage.
 
 ## Progress reporting
 
