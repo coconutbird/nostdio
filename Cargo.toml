@@ -20,4 +20,4 @@ std = []
 missing_docs = "deny"
 
 [lints.clippy]
-pedantic = "deny"
+pedantic = { level = "deny", priority = -1 }
