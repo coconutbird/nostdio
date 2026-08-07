@@ -79,7 +79,9 @@ checked against the `thumbv7em-none-eabihf` bare-metal target.
 
 The no-std traits include standard-style implementations for byte slices,
 vectors, and `VecDeque<u8>`, plus forwarding implementations for `&mut T` and
-`Box<T>`.
+`Box<T>`. Stable reader adapters and buffered helpers are also available,
+including `bytes`, `chain`, `take`, `read_until`, `read_line`, `split`, and
+`lines`; writers support `write_fmt` and the `write!` macro.
 
 ## Endian-aware I/O
 
@@ -102,7 +104,7 @@ bound; this repository does not pin the active Rust toolchain.
 CI checks the default and `std` configurations on stable and Rust 1.85, denies
 Clippy's `pedantic` lint group and missing documentation, builds API
 documentation with warnings denied, checks a bare-metal target, and enforces at
-least 90% line coverage.
+least 90% line coverage. CI also verifies the publishable crate package.
 
 ## License
 

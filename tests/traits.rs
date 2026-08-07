@@ -81,6 +81,40 @@ fn invalid_seek_is_not_eof() {
 }
 
 #[test]
+fn interrupted_error_helper() {
+    let err = interrupted();
+    assert!(is_interrupted(&err));
+    assert!(!is_unexpected_eof(&err));
+}
+
+#[test]
+fn io_slice_groups_can_be_advanced() {
+    let mut write_bufs = [IoSlice::new(b"ab"), IoSlice::new(b"cde")];
+    let mut remaining = &mut write_bufs[..];
+
+    IoSlice::advance_slices(&mut remaining, 3);
+    assert_eq!(remaining.len(), 1);
+    assert_eq!(remaining[0].as_ref(), b"de");
+
+    IoSlice::advance_slices(&mut remaining, 2);
+    assert!(remaining.is_empty());
+
+    let mut first = [0, 1];
+    let mut second = [2, 3, 4];
+    {
+        let mut read_bufs = [IoSliceMut::new(&mut first), IoSliceMut::new(&mut second)];
+        let mut remaining = &mut read_bufs[..];
+
+        IoSliceMut::advance_slices(&mut remaining, 3);
+        assert_eq!(remaining.len(), 1);
+        assert_eq!(remaining[0].as_ref(), &[3, 4]);
+        remaining[0].as_mut().copy_from_slice(&[8, 9]);
+    }
+    assert_eq!(first, [0, 1]);
+    assert_eq!(second, [2, 8, 9]);
+}
+
+#[test]
 fn read_slice_impl() {
     let data: &[u8] = &[1, 2, 3, 4, 5];
     let mut slice = data;
@@ -95,8 +129,45 @@ fn read_slice_impl() {
 fn read_slice_eof() {
     let data: &[u8] = &[1];
     let mut slice = data;
-    let mut buf = [0u8; 5];
+    let mut buf = [0xAA; 5];
     assert!(slice.read_exact(&mut buf).is_err());
+    assert!(slice.is_empty());
+    assert_eq!(buf, [0xAA; 5]);
+}
+
+#[test]
+fn read_slice_supports_vectored_and_bulk_reads() {
+    let mut slice = &b"abcdef"[..];
+    let mut first = [0; 2];
+    let mut second = [0; 3];
+    let mut bufs = [
+        IoSliceMut::new(&mut []),
+        IoSliceMut::new(&mut first),
+        IoSliceMut::new(&mut second),
+    ];
+
+    assert_eq!(slice.read_vectored(&mut bufs).unwrap(), 5);
+    assert_eq!(&first, b"ab");
+    assert_eq!(&second, b"cde");
+
+    let mut tail = Vec::new();
+    assert_eq!(slice.read_to_end(&mut tail).unwrap(), 1);
+    assert_eq!(tail, b"f");
+    assert!(slice.is_empty());
+
+    let mut text_source = "héllo".as_bytes();
+    let mut text = String::from(">");
+    assert_eq!(text_source.read_to_string(&mut text).unwrap(), 6);
+    assert_eq!(text, ">héllo");
+    assert!(text_source.is_empty());
+
+    let mut invalid = &[0xFF][..];
+    let error = invalid.read_to_string(&mut text).unwrap_err();
+    #[cfg(not(feature = "std"))]
+    assert_eq!(error, IoError::InvalidData);
+    #[cfg(feature = "std")]
+    assert_eq!(error.kind(), std::io::ErrorKind::InvalidData);
+    assert_eq!(invalid, &[0xFF]);
 }
 
 #[test]
@@ -352,6 +423,7 @@ mod no_std_tests {
             IoError::WriteZero.to_string(),
             "failed to write whole buffer"
         );
+        assert_eq!(IoError::Interrupted.to_string(), "operation interrupted");
         assert_eq!(IoError::InvalidSeek.to_string(), "invalid seek position");
         assert_eq!(IoError::InvalidData.to_string(), "invalid data");
     }

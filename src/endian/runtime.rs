@@ -20,9 +20,8 @@
 //! assert_eq!(cur.read_u32(Endian::Big).unwrap(), 1);
 //! ```
 
-use crate::read::{ReadBe, ReadLe};
-use crate::traits::IoError;
-use crate::write::{WriteBe, WriteLe};
+use super::{ReadBe, ReadLe, WriteBe, WriteLe};
+use crate::io::IoError;
 
 /// Runtime byte-order selector.
 ///

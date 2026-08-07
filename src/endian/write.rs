@@ -11,7 +11,7 @@
 //! assert_eq!(cur.into_inner(), [0x01, 0x00, 0x00, 0x00]);
 //! ```
 
-use crate::traits::{IoError, Write};
+use crate::io::{IoError, Write};
 
 /// Convenience methods for writing little-endian primitives.
 ///

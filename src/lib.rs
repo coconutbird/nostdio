@@ -26,6 +26,9 @@
 //! Without `std`, compatible replacements are provided so that crates can be
 //! compiled for bare-metal targets. Standard-style implementations cover byte
 //! slices, vectors, `VecDeque<u8>`, and boxed or mutable references.
+//! Stable reader adapters and buffered helpers such as [`Read::chain`],
+//! [`Read::take`], [`BufRead::read_line`], and [`BufRead::lines`] are available
+//! in both configurations.
 //!
 //! # Cursors
 //!
@@ -61,15 +64,11 @@ extern crate std;
 
 mod cursor;
 mod endian;
+mod io;
 mod progress;
-mod read;
-mod traits;
-mod write;
 
 // Re-export everything at the crate root for a flat public API.
 pub use cursor::*;
 pub use endian::*;
+pub use io::*;
 pub use progress::*;
-pub use read::*;
-pub use traits::*;
-pub use write::*;

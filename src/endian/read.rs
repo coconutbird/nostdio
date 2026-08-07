@@ -11,7 +11,7 @@
 //! assert_eq!(cur.read_f32_le().unwrap(), 42.0);
 //! ```
 
-use crate::traits::{IoError, Read};
+use crate::io::{IoError, Read};
 
 /// Convenience methods for reading little-endian primitives.
 ///

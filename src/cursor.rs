@@ -31,7 +31,7 @@
 
 use alloc::{boxed::Box, string::String, vec::Vec};
 
-use crate::traits::{
+use crate::io::{
     BufRead, IoError, IoSlice, IoSliceMut, Read, Seek, SeekFrom, Write, invalid_seek,
     unexpected_eof,
 };
