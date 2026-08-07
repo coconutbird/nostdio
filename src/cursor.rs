@@ -171,6 +171,9 @@ impl<'a> MutCursor<'a> {
 
 impl Read for MutCursor<'_> {
     fn read(&mut self, buf: &mut [u8]) -> Result<usize, IoError> {
+        if self.pos >= self.buf.len() {
+            return Ok(0);
+        }
         let n = buf.len().min(self.buf.len() - self.pos);
         buf[..n].copy_from_slice(&self.buf[self.pos..self.pos + n]);
         self.pos += n;
@@ -180,7 +183,7 @@ impl Read for MutCursor<'_> {
 
 impl Write for MutCursor<'_> {
     fn write(&mut self, buf: &[u8]) -> Result<usize, IoError> {
-        let end = self.pos + buf.len();
+        let end = self.pos.checked_add(buf.len()).ok_or(invalid_seek())?;
         if end > self.buf.len() {
             self.buf.resize(end, 0);
         }

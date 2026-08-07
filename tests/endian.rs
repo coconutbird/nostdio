@@ -10,6 +10,51 @@ fn assert_f64_bits_eq(actual: f64, expected: f64) {
     assert_eq!(actual.to_bits(), expected.to_bits());
 }
 
+fn all_type_bytes(endian: Endian) -> Vec<u8> {
+    let mut bytes = vec![0xAB, (-1i8).to_ne_bytes()[0]];
+    match endian {
+        Endian::Little => {
+            bytes.extend_from_slice(&1000u16.to_le_bytes());
+            bytes.extend_from_slice(&(-1000i16).to_le_bytes());
+            bytes.extend_from_slice(&100_000u32.to_le_bytes());
+            bytes.extend_from_slice(&(-100_000i32).to_le_bytes());
+            bytes.extend_from_slice(&u64::MAX.to_le_bytes());
+            bytes.extend_from_slice(&i64::MIN.to_le_bytes());
+            bytes.extend_from_slice(&1.5f32.to_le_bytes());
+            bytes.extend_from_slice(&2.5f64.to_le_bytes());
+        }
+        Endian::Big => {
+            bytes.extend_from_slice(&1000u16.to_be_bytes());
+            bytes.extend_from_slice(&(-1000i16).to_be_bytes());
+            bytes.extend_from_slice(&100_000u32.to_be_bytes());
+            bytes.extend_from_slice(&(-100_000i32).to_be_bytes());
+            bytes.extend_from_slice(&u64::MAX.to_be_bytes());
+            bytes.extend_from_slice(&i64::MIN.to_be_bytes());
+            bytes.extend_from_slice(&1.5f32.to_be_bytes());
+            bytes.extend_from_slice(&2.5f64.to_be_bytes());
+        }
+    }
+    bytes
+}
+
+struct FailingIo;
+
+impl Read for FailingIo {
+    fn read(&mut self, _: &mut [u8]) -> Result<usize, IoError> {
+        Err(invalid_seek())
+    }
+}
+
+impl Write for FailingIo {
+    fn write(&mut self, _: &[u8]) -> Result<usize, IoError> {
+        Err(invalid_seek())
+    }
+
+    fn flush(&mut self) -> Result<(), IoError> {
+        Ok(())
+    }
+}
+
 #[test]
 fn read_le_primitives() {
     let mut data = Vec::new();
@@ -123,6 +168,8 @@ fn endian_roundtrip_all_types() {
         w.write_f32(1.5, endian).unwrap();
         w.write_f64(2.5, endian).unwrap();
 
+        assert_eq!(buf, all_type_bytes(endian));
+
         let mut r = SliceCursor::new(&buf);
         assert_eq!(r.read_u8(endian).unwrap(), 0xAB);
         assert_eq!(r.read_i8(endian).unwrap(), -1);
@@ -142,4 +189,28 @@ fn read_le_eof() {
     let data = [0u8; 1];
     let mut cur = SliceCursor::new(&data);
     assert!(cur.read_u16_le().is_err());
+}
+
+#[test]
+fn endian_reads_report_eof_for_both_orders() {
+    for endian in [Endian::Little, Endian::Big] {
+        let mut cur = SliceCursor::new(&[0]);
+        assert!(cur.read_u16(endian).is_err());
+    }
+}
+
+#[test]
+fn endian_reads_propagate_reader_errors() {
+    for endian in [Endian::Little, Endian::Big] {
+        let error = FailingIo.read_u32(endian).unwrap_err();
+        assert!(!is_unexpected_eof(&error));
+    }
+}
+
+#[test]
+fn endian_writes_propagate_writer_errors() {
+    for endian in [Endian::Little, Endian::Big] {
+        let error = FailingIo.write_u32(42, endian).unwrap_err();
+        assert!(!is_unexpected_eof(&error));
+    }
 }

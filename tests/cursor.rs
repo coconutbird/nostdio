@@ -76,6 +76,8 @@ fn slice_cursor_seek_negative_overflow() {
     let data = [0u8; 4];
     let mut cur = SliceCursor::new(&data);
     assert!(cur.seek(SeekFrom::Current(-1)).is_err());
+    assert!(cur.seek(SeekFrom::Current(i64::MIN)).is_err());
+    assert!(cur.seek(SeekFrom::End(i64::MIN)).is_err());
 }
 
 #[test]
@@ -121,6 +123,37 @@ fn mut_cursor_grows_buffer() {
         assert_eq!(cur.position(), 100);
     }
     assert_eq!(buf.len(), 100);
+}
+
+#[test]
+fn mut_cursor_read_past_end_returns_eof() {
+    let mut buf = vec![1, 2];
+    let mut cur = MutCursor::new(&mut buf);
+    cur.seek(SeekFrom::Start(4)).unwrap();
+
+    let mut out = [0u8; 1];
+    assert_eq!(cur.read(&mut out).unwrap(), 0);
+    assert_eq!(cur.position(), 4);
+}
+
+#[test]
+fn mut_cursor_write_past_end_zero_fills_gap() {
+    let mut buf = Vec::new();
+    {
+        let mut cur = MutCursor::new(&mut buf);
+        cur.seek(SeekFrom::Start(3)).unwrap();
+        cur.write_all(&[7, 8]).unwrap();
+        assert_eq!(cur.position(), 5);
+    }
+    assert_eq!(buf, [0, 0, 0, 7, 8]);
+}
+
+#[test]
+fn mut_cursor_write_position_overflow_is_an_error() {
+    let mut buf = Vec::new();
+    let mut cur = MutCursor::new(&mut buf);
+    cur.seek(SeekFrom::Start(usize::MAX as u64)).unwrap();
+    assert!(cur.write(&[1]).is_err());
 }
 
 #[test]
