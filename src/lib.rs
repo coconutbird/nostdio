@@ -1,17 +1,17 @@
 //! `no_std`-compatible I/O traits and helpers.
 //!
-//! This crate provides [`Read`], [`Write`], and [`Seek`] traits that
-//! work identically in `no_std` and `std` environments, along with
-//! cursor types, endian-aware reading/writing extension traits, and
-//! a progress-reporting interface.
+//! This crate provides [`Read`], [`BufRead`], [`Write`], and [`Seek`] traits
+//! that work consistently in `no_std` and `std` environments, along with a
+//! cursor, endian-aware reading/writing extension traits, and a
+//! progress-reporting interface.
 //!
 //! # Quick start
 //!
 //! ```
-//! use nostdio::{SliceCursor, ReadLe};
+//! use nostdio::{Cursor, ReadLe};
 //!
 //! let data = [0x01, 0x00, 0x02, 0x00];
-//! let mut cur = SliceCursor::new(&data);
+//! let mut cur = Cursor::new(&data);
 //!
 //! assert_eq!(cur.read_u16_le().unwrap(), 1);
 //! assert_eq!(cur.read_u16_le().unwrap(), 2);
@@ -21,17 +21,16 @@
 //!
 //! | Feature | Effect |
 //! |---------|--------|
-//! | `std`   | Re-exports [`Read`], [`Write`], [`Seek`], [`SeekFrom`] and [`IoError`] from `std::io`. |
+//! | `std`   | Re-exports the core I/O traits, vectored-buffer types, seek types, and error type from `std::io`. |
 //!
-//! Without `std`, minimal replacement traits are provided so that crates
-//! can be compiled for bare-metal targets.
+//! Without `std`, compatible replacements are provided so that crates can be
+//! compiled for bare-metal targets.
 //!
 //! # Cursors
 //!
-//! * [`SliceCursor`] — read-only cursor over `&[u8]` (replaces
-//!   `std::io::Cursor<&[u8]>`).
-//! * [`MutCursor`] — read/write cursor over `&mut Vec<u8>` (replaces
-//!   `std::io::Cursor<&mut Vec<u8>>`).
+//! [`Cursor`] mirrors the stable behavior of `std::io::Cursor` while remaining
+//! available without `std`. It can own or borrow storage, read any
+//! `AsRef<[u8]>`, grow vectors, and write fixed-size mutable buffers.
 //!
 //! # Endian-aware reading and writing
 //!
@@ -52,7 +51,6 @@
 //! [`NoProgress`] is a zero-cost no-op implementation.
 
 #![no_std]
-#![warn(missing_docs)]
 
 extern crate alloc;
 

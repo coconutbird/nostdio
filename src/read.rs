@@ -4,10 +4,10 @@
 //! type, so importing the trait is all that's needed:
 //!
 //! ```
-//! use nostdio::{SliceCursor, ReadLe};
+//! use nostdio::{Cursor, ReadLe};
 //!
 //! let data = 42.0_f32.to_le_bytes();
-//! let mut cur = SliceCursor::new(&data);
+//! let mut cur = Cursor::new(&data);
 //! assert_eq!(cur.read_f32_le().unwrap(), 42.0);
 //! ```
 
@@ -20,10 +20,10 @@ use crate::traits::{IoError, Read};
 /// # Example
 ///
 /// ```
-/// use nostdio::{SliceCursor, ReadLe};
+/// use nostdio::{Cursor, ReadLe};
 ///
 /// let data = [0x01, 0x00, 0x00, 0x00, 0xFF];
-/// let mut cur = SliceCursor::new(&data);
+/// let mut cur = Cursor::new(&data);
 ///
 /// assert_eq!(cur.read_u32_le().unwrap(), 1);
 /// assert_eq!(cur.read_u8_le().unwrap(), 0xFF);
@@ -149,11 +149,11 @@ impl<T: Read + ?Sized> ReadLe for T {}
 /// # Example
 ///
 /// ```
-/// use nostdio::{SliceCursor, ReadBe};
+/// use nostdio::{Cursor, ReadBe};
 ///
 /// // 0x00000001 in big-endian
 /// let data = [0x00, 0x00, 0x00, 0x01];
-/// let mut cur = SliceCursor::new(&data);
+/// let mut cur = Cursor::new(&data);
 ///
 /// assert_eq!(cur.read_u32_be().unwrap(), 1);
 /// ```

@@ -13,10 +13,10 @@
 //! # Example
 //!
 //! ```
-//! use nostdio::{SliceCursor, Endian, ReadEndian};
+//! use nostdio::{Cursor, Endian, ReadEndian};
 //!
 //! let data = 1u32.to_be_bytes();
-//! let mut cur = SliceCursor::new(&data);
+//! let mut cur = Cursor::new(&data);
 //! assert_eq!(cur.read_u32(Endian::Big).unwrap(), 1);
 //! ```
 
@@ -45,10 +45,10 @@ pub enum Endian {
 /// [`ReadLe`] + [`ReadBe`] implementor.
 ///
 /// ```
-/// use nostdio::{SliceCursor, Endian, ReadEndian};
+/// use nostdio::{Cursor, Endian, ReadEndian};
 ///
 /// let data = 42u32.to_be_bytes();
-/// let mut cur = SliceCursor::new(&data);
+/// let mut cur = Cursor::new(&data);
 /// assert_eq!(cur.read_u32(Endian::Big).unwrap(), 42);
 /// ```
 pub trait ReadEndian: ReadLe + ReadBe {
@@ -171,12 +171,11 @@ pub trait ReadEndian: ReadLe + ReadBe {
 /// [`WriteLe`] + [`WriteBe`] implementor.
 ///
 /// ```
-/// use nostdio::{MutCursor, Endian, WriteEndian};
+/// use nostdio::{Cursor, Endian, WriteEndian};
 ///
-/// let mut buf = Vec::new();
-/// let mut cur = MutCursor::new(&mut buf);
+/// let mut cur = Cursor::new(Vec::new());
 /// cur.write_u32(1, Endian::Big).unwrap();
-/// assert_eq!(buf, [0x00, 0x00, 0x00, 0x01]);
+/// assert_eq!(cur.into_inner(), [0x00, 0x00, 0x00, 0x01]);
 /// ```
 pub trait WriteEndian: WriteLe + WriteBe {
     /// Write a `u8` (endianness is irrelevant, parameter accepted for uniformity).

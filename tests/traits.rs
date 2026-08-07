@@ -147,7 +147,7 @@ fn write_all_rejects_zero_progress() {
     let error = ZeroWriter.write_all(b"x").unwrap_err();
 
     #[cfg(not(feature = "std"))]
-    assert!(is_unexpected_eof(&error));
+    assert_eq!(error, IoError::WriteZero);
 
     #[cfg(feature = "std")]
     assert_eq!(error.kind(), std::io::ErrorKind::WriteZero);
@@ -171,7 +171,7 @@ fn write_via_mut_ref() {
 #[test]
 fn read_via_mut_ref() {
     let data = [10, 20, 30];
-    let mut cur = SliceCursor::new(&data);
+    let mut cur = Cursor::new(&data);
     let r: &mut dyn Read = &mut cur;
     let mut buf = [0u8; 2];
     r.read_exact(&mut buf).unwrap();
@@ -181,9 +181,144 @@ fn read_via_mut_ref() {
 #[test]
 fn seek_via_mut_ref() {
     let data = [10, 20, 30];
-    let mut cur = SliceCursor::new(&data);
+    let mut cur = Cursor::new(&data);
     let seeker: &mut dyn Seek = &mut cur;
 
     assert_eq!(seeker.seek(SeekFrom::Start(2)).unwrap(), 2);
     assert_eq!(cur.position(), 2);
+}
+
+#[cfg(not(feature = "std"))]
+mod no_std_tests {
+    use super::*;
+
+    #[test]
+    fn error_display_messages_are_distinct() {
+        assert_eq!(IoError::UnexpectedEof.to_string(), "unexpected end of data");
+        assert_eq!(
+            IoError::WriteZero.to_string(),
+            "failed to write whole buffer"
+        );
+        assert_eq!(IoError::InvalidSeek.to_string(), "invalid seek position");
+        assert_eq!(IoError::InvalidData.to_string(), "invalid data");
+    }
+
+    #[test]
+    fn mut_ref_blanket_impls_delegate_every_operation() {
+        let mut source: &[u8] = b"read";
+        let mut read_buf = [0u8; 4];
+        {
+            let mut reader = &mut source;
+            assert_eq!(Read::read(&mut reader, &mut read_buf).unwrap(), 4);
+        }
+        assert_eq!(&read_buf, b"read");
+
+        let mut written = Vec::new();
+        {
+            let mut writer = &mut written;
+            assert_eq!(Write::write(&mut writer, b"write").unwrap(), 5);
+            Write::flush(&mut writer).unwrap();
+        }
+        assert_eq!(written, b"write");
+
+        let mut cursor = Cursor::new([0u8; 4]);
+        {
+            let mut seeker = &mut cursor;
+            assert_eq!(Seek::seek(&mut seeker, SeekFrom::Start(3)).unwrap(), 3);
+            Seek::seek_relative(&mut seeker, -1).unwrap();
+            assert_eq!(Seek::stream_position(&mut seeker).unwrap(), 2);
+            Seek::rewind(&mut seeker).unwrap();
+        }
+        assert_eq!(cursor.position(), 0);
+    }
+
+    #[test]
+    fn io_slices_can_be_advanced() {
+        let mut write = IoSlice::new(b"abcd");
+        assert_eq!(write.as_ref(), b"abcd");
+        write.advance(2);
+        assert_eq!(&*write, b"cd");
+
+        let mut bytes = [0, 1, 2, 3];
+        {
+            let mut read = IoSliceMut::new(&mut bytes);
+            assert_eq!(read.as_ref(), &[0, 1, 2, 3]);
+            read.as_mut()[0] = 7;
+            read.advance(2);
+            read.copy_from_slice(&[8, 9]);
+        }
+        assert_eq!(bytes, [7, 1, 8, 9]);
+    }
+
+    #[test]
+    fn default_vectored_operations_use_the_first_nonempty_buffer() {
+        let mut reader = ChunkedReader {
+            remaining: b"read",
+            max_chunk: 4,
+            calls: 0,
+        };
+        let mut empty = [];
+        let mut output = [0; 4];
+        let mut read_bufs = [IoSliceMut::new(&mut empty), IoSliceMut::new(&mut output)];
+        assert_eq!(reader.read_vectored(&mut read_bufs).unwrap(), 4);
+        assert_eq!(reader.read_vectored(&mut []).unwrap(), 0);
+        assert_eq!(&output, b"read");
+        assert_eq!(reader.calls, 1);
+
+        let mut writer = ChunkedWriter {
+            bytes: Vec::new(),
+            max_chunk: 4,
+            calls: 0,
+        };
+        let write_bufs = [
+            IoSlice::new(b""),
+            IoSlice::new(b"first"),
+            IoSlice::new(b"second"),
+        ];
+        assert_eq!(writer.write_vectored(&write_bufs).unwrap(), 4);
+        assert_eq!(writer.write_vectored(&[]).unwrap(), 0);
+        assert_eq!(writer.bytes, b"firs");
+        assert_eq!(writer.calls, 1);
+    }
+
+    #[test]
+    fn default_bulk_reads_collect_bytes_and_validate_utf8() {
+        let mut reader = ChunkedReader {
+            remaining: b"hello",
+            max_chunk: 2,
+            calls: 0,
+        };
+        let mut bytes = vec![b'>'];
+        assert_eq!(reader.read_to_end(&mut bytes).unwrap(), 5);
+        assert_eq!(bytes, b">hello");
+
+        let mut reader = ChunkedReader {
+            remaining: "hé".as_bytes(),
+            max_chunk: 1,
+            calls: 0,
+        };
+        let mut string = String::from(">");
+        assert_eq!(reader.read_to_string(&mut string).unwrap(), 3);
+        assert_eq!(string, ">hé");
+
+        let mut reader = ChunkedReader {
+            remaining: &[0xFF],
+            max_chunk: 1,
+            calls: 0,
+        };
+        assert_eq!(
+            reader.read_to_string(&mut String::new()),
+            Err(IoError::InvalidData)
+        );
+    }
+
+    #[test]
+    fn slice_buffering_consumes_bytes() {
+        let mut source: &[u8] = b"abc";
+        assert_eq!(source.fill_buf().unwrap(), b"abc");
+        source.consume(2);
+        assert_eq!(source.fill_buf().unwrap(), b"c");
+        source.consume(1);
+        assert!(source.fill_buf().unwrap().is_empty());
+    }
 }

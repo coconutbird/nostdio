@@ -64,7 +64,7 @@ fn read_le_primitives() {
     data.extend_from_slice(&1.5f32.to_le_bytes());
     data.extend_from_slice(&99.99f64.to_le_bytes());
 
-    let mut cur = SliceCursor::new(&data);
+    let mut cur = Cursor::new(&data);
     assert_eq!(cur.read_u16_le().unwrap(), 42);
     assert_eq!(cur.read_i32_le().unwrap(), -1);
     assert_eq!(cur.read_u64_le().unwrap(), u64::MAX);
@@ -75,13 +75,15 @@ fn read_le_primitives() {
 #[test]
 fn read_be_primitives() {
     let mut data = Vec::new();
+    data.extend_from_slice(&(-5i8).to_be_bytes());
     data.extend_from_slice(&42u16.to_be_bytes());
     data.extend_from_slice(&(-1i32).to_be_bytes());
     data.extend_from_slice(&u64::MAX.to_be_bytes());
     data.extend_from_slice(&1.5f32.to_be_bytes());
     data.extend_from_slice(&99.99f64.to_be_bytes());
 
-    let mut cur = SliceCursor::new(&data);
+    let mut cur = Cursor::new(&data);
+    assert_eq!(cur.read_i8_be().unwrap(), -5);
     assert_eq!(cur.read_u16_be().unwrap(), 42);
     assert_eq!(cur.read_i32_be().unwrap(), -1);
     assert_eq!(cur.read_u64_be().unwrap(), u64::MAX);
@@ -92,7 +94,7 @@ fn read_be_primitives() {
 #[test]
 fn write_le_roundtrip() {
     let mut buf = Vec::new();
-    let mut cur = MutCursor::new(&mut buf);
+    let mut cur = Cursor::new(&mut buf);
     cur.write_u8_le(0xFF).unwrap();
     cur.write_i16_le(-1000).unwrap();
     cur.write_u32_le(123_456).unwrap();
@@ -100,7 +102,7 @@ fn write_le_roundtrip() {
     cur.write_f32_le(1.5).unwrap();
     cur.write_f64_le(-99.99).unwrap();
 
-    let mut cur = SliceCursor::new(&buf);
+    let mut cur = Cursor::new(&buf);
     assert_eq!(cur.read_u8_le().unwrap(), 0xFF);
     assert_eq!(cur.read_i16_le().unwrap(), -1000);
     assert_eq!(cur.read_u32_le().unwrap(), 123_456);
@@ -112,16 +114,18 @@ fn write_le_roundtrip() {
 #[test]
 fn write_be_roundtrip() {
     let mut buf = Vec::new();
-    let mut cur = MutCursor::new(&mut buf);
+    let mut cur = Cursor::new(&mut buf);
     cur.write_u8_be(0x42).unwrap();
+    cur.write_i8_be(-5).unwrap();
     cur.write_i16_be(1000).unwrap();
     cur.write_u32_be(0xDEAD_BEEF).unwrap();
     cur.write_i64_be(i64::MAX).unwrap();
     cur.write_f32_be(2.5).unwrap();
     cur.write_f64_be(100.001).unwrap();
 
-    let mut cur = SliceCursor::new(&buf);
+    let mut cur = Cursor::new(&buf);
     assert_eq!(cur.read_u8_be().unwrap(), 0x42);
+    assert_eq!(cur.read_i8_be().unwrap(), -5);
     assert_eq!(cur.read_i16_be().unwrap(), 1000);
     assert_eq!(cur.read_u32_be().unwrap(), 0xDEAD_BEEF);
     assert_eq!(cur.read_i64_be().unwrap(), i64::MAX);
@@ -134,17 +138,17 @@ fn read_endian_dispatch() {
     let le_data = 42u32.to_le_bytes();
     let be_data = 42u32.to_be_bytes();
 
-    let mut cur = SliceCursor::new(&le_data);
+    let mut cur = Cursor::new(&le_data);
     assert_eq!(cur.read_u32(Endian::Little).unwrap(), 42);
 
-    let mut cur = SliceCursor::new(&be_data);
+    let mut cur = Cursor::new(&be_data);
     assert_eq!(cur.read_u32(Endian::Big).unwrap(), 42);
 }
 
 #[test]
 fn write_endian_dispatch() {
     let mut buf = Vec::new();
-    let mut cur = MutCursor::new(&mut buf);
+    let mut cur = Cursor::new(&mut buf);
     cur.write_u16(0x1234, Endian::Little).unwrap();
     cur.write_u16(0x1234, Endian::Big).unwrap();
 
@@ -156,7 +160,7 @@ fn write_endian_dispatch() {
 fn endian_roundtrip_all_types() {
     for endian in [Endian::Little, Endian::Big] {
         let mut buf = Vec::new();
-        let mut w = MutCursor::new(&mut buf);
+        let mut w = Cursor::new(&mut buf);
         w.write_u8(0xAB, endian).unwrap();
         w.write_i8(-1, endian).unwrap();
         w.write_u16(1000, endian).unwrap();
@@ -170,7 +174,7 @@ fn endian_roundtrip_all_types() {
 
         assert_eq!(buf, all_type_bytes(endian));
 
-        let mut r = SliceCursor::new(&buf);
+        let mut r = Cursor::new(&buf);
         assert_eq!(r.read_u8(endian).unwrap(), 0xAB);
         assert_eq!(r.read_i8(endian).unwrap(), -1);
         assert_eq!(r.read_u16(endian).unwrap(), 1000);
@@ -187,14 +191,14 @@ fn endian_roundtrip_all_types() {
 #[test]
 fn read_le_eof() {
     let data = [0u8; 1];
-    let mut cur = SliceCursor::new(&data);
+    let mut cur = Cursor::new(&data);
     assert!(cur.read_u16_le().is_err());
 }
 
 #[test]
 fn endian_reads_report_eof_for_both_orders() {
     for endian in [Endian::Little, Endian::Big] {
-        let mut cur = SliceCursor::new(&[0]);
+        let mut cur = Cursor::new(&[0]);
         assert!(cur.read_u16(endian).is_err());
     }
 }

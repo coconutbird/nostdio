@@ -4,12 +4,11 @@
 //! type, so importing the trait is all that's needed:
 //!
 //! ```
-//! use nostdio::{MutCursor, WriteLe};
+//! use nostdio::{Cursor, WriteLe};
 //!
-//! let mut buf = Vec::new();
-//! let mut cur = MutCursor::new(&mut buf);
+//! let mut cur = Cursor::new(Vec::new());
 //! cur.write_u32_le(1).unwrap();
-//! assert_eq!(buf, [0x01, 0x00, 0x00, 0x00]);
+//! assert_eq!(cur.into_inner(), [0x01, 0x00, 0x00, 0x00]);
 //! ```
 
 use crate::traits::{IoError, Write};
@@ -21,16 +20,15 @@ use crate::traits::{IoError, Write};
 /// # Example
 ///
 /// ```
-/// use nostdio::{MutCursor, WriteLe};
+/// use nostdio::{Cursor, WriteLe};
 ///
-/// let mut buf = Vec::new();
-/// let mut cur = MutCursor::new(&mut buf);
+/// let mut cur = Cursor::new(Vec::new());
 ///
 /// cur.write_u8_le(0xFF).unwrap();
 /// cur.write_u16_le(1000).unwrap();
 /// cur.write_f32_le(3.14).unwrap();
 ///
-/// assert_eq!(buf.len(), 1 + 2 + 4);
+/// assert_eq!(cur.get_ref().len(), 1 + 2 + 4);
 /// ```
 pub trait WriteLe: Write {
     /// Write a `u8` in little-endian byte order (identity, but named for consistency).
@@ -133,13 +131,12 @@ impl<T: Write + ?Sized> WriteLe for T {}
 /// # Example
 ///
 /// ```
-/// use nostdio::{MutCursor, WriteBe};
+/// use nostdio::{Cursor, WriteBe};
 ///
-/// let mut buf = Vec::new();
-/// let mut cur = MutCursor::new(&mut buf);
+/// let mut cur = Cursor::new(Vec::new());
 ///
 /// cur.write_u32_be(1).unwrap();
-/// assert_eq!(buf, [0x00, 0x00, 0x00, 0x01]);
+/// assert_eq!(cur.into_inner(), [0x00, 0x00, 0x00, 0x01]);
 /// ```
 pub trait WriteBe: Write {
     /// Write a `u8` in big-endian byte order (identity, but named for consistency).
